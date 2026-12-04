@@ -1,0 +1,201 @@
+name: Nightly Build
+
+on:
+  schedule:
+    - cron: '0 6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: nightly-build
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  SCCACHE_GHA_ENABLED: "true"
+  RUSTC_WRAPPER: sccache
+
+jobs:
+  build:
+    name: Build ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - uses: actions-rust-lang/setup-rust-toolchain@v2
+        with:
+          toolchain: stable
+          rustflags: ''
+          cache: false
+
+      - name: Cache Rust dependencies
+        uses: actions/cache@v6
+        with:
+          path: |
+            src-tauri/target
+            ~/.cargo/registry
+            ~/.cargo/git
+          key: ${{ matrix.os }}-cargo-${{ hashFiles('src-tauri/Cargo.lock') }}
+          restore-keys: |
+            ${{ matrix.os }}-cargo-
+
+      - name: Install sccache (Rust compile cache)
+        uses: mozilla-actions/sccache-action@v0.0.11
+
+      - name: Install mold linker (Linux)
+        if: matrix.os == 'ubuntu-24.04'
+        run: |
+          sudo apt-get install -y mold
+          echo 'CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_LINKER=/usr/bin/clang' >> $GITHUB_ENV
+          echo 'RUSTFLAGS=-C link-arg=-fuse-ld=mold' >> $GITHUB_ENV
+
+      - name: Install system deps (Linux)
+        if: matrix.os == 'ubuntu-24.04'
+        run: |
+          sudo apt-get update -y
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf libxdo-dev libasound2-dev libspeechd-dev libpipewire-0.3-dev libdrm-dev libgbm-dev libclang-dev
+
+      - name: Install npm dependencies
+        run: npm ci
+
+      - name: Build frontend
+        run: npm run build
+
+      - name: Build Tauri app
+        env:
+          # W-MAJ-9: bake the trusted minisign release pubkey (mirrors
+          # release.yml) so local signature verification works on nightlies.
+          CLICKYX_UPDATE_PUBKEY: ${{ secrets.UPDATE_SIGNING_PUBKEY }}
+        run: npm run tauri build ${{ startsWith(matrix.os, 'macos') && '-- --bundles dmg,app' || '' }}
+
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v7
+        with:
+          name: clickyx-${{ matrix.os }}
+          path: src-tauri/target/release/bundle/
+
+  release:
+    name: Create Pre-release
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Download all artifacts
+        uses: actions/download-artifact@v8
+        with:
+          path: artifacts
+
+      - name: Generate release info
+        id: info
+        run: |
+          DATE_TAG=$(date +'%Y%m%d-%H%M')
+          echo "tag=nightly-${DATE_TAG}" >> "$GITHUB_OUTPUT"
+          echo "date=$(date +'%Y-%m-%d %H:%M UTC')" >> "$GITHUB_OUTPUT"
+
+      - name: Generate release notes
+        id: notes
+        run: |
+          cat > release-notes.md << 'EOF'
+          ## Nightly Build
+
+          Automated nightly pre-release build.
+
+          **Commit**: ${{ github.sha }}
+
+          ### Downloads
+          EOF
+          find artifacts -type f \( -name "*.msi" -o -name "*.exe" -o -name "*.dmg" -o -name "*.zip" -o -name "*.AppImage" -o -name "*.deb" -o -name "*.rpm" \) | while read -r f; do
+            echo "- $(basename "$f")" >> release-notes.md
+          done
+
+      - name: Sign update artifacts (minisign)
+        # W-MAJ-9: mirrors release.yml — nightlies ARE published as GitHub
+        # pre-releases, so they get .sig companions like releases do.
+        # Requires repo secret UPDATE_SIGNING_KEY_B64 (base64 minisign key).
+        env:
+          UPDATE_SIGNING_KEY_B64: ${{ secrets.UPDATE_SIGNING_KEY_B64 }}
+        run: |
+          if [ -z "$UPDATE_SIGNING_KEY_B64" ]; then
+            echo "::warning::UPDATE_SIGNING_KEY_B64 not set — nightly artifacts will ship WITHOUT .sig; the in-app updater will refuse them (fail-closed, by design)"
+            exit 0
+          fi
+          (sudo apt-get install -y minisign 2>/dev/null || cargo install minisign --locked) 2>&1 | tail -1
+          echo "$UPDATE_SIGNING_KEY_B64" | base64 -d > /tmp/update.key
+          chmod 600 /tmp/update.key
+          find artifacts -type f \( -name "*.msi" -o -name "*.exe" -o -name "*.dmg" -o -name "*.AppImage" -o -name "*.deb" -o -name "*.rpm" \) | while read f; do
+            minisign -S -m "$f" -s /tmp/update.key -x "$f.sig"
+            echo "signed: $f.sig"
+          done
+          rm -f /tmp/update.key
+
+      - name: Delete older nightly releases (keep last 5)
+        uses: dev-drprasad/delete-older-releases@v0.3.4
+        continue-on-error: true
+        with:
+          keep_latest: 5
+          delete_tags: true
+          delete_tag_pattern: nightly-
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Create nightly pre-release
+        uses: softprops/action-gh-release@v3
+        with:
+          tag_name: ${{ steps.info.outputs.tag }}
+          name: Nightly ${{ steps.info.outputs.date }}
+          body_path: release-notes.md
+          prerelease: true
+          draft: false
+          files: |
+            artifacts/**/*.msi
+            artifacts/**/*.exe
+            artifacts/**/*.dmg
+            artifacts/**/*.AppImage
+            artifacts/**/*.deb
+            artifacts/**/*.rpm
+            artifacts/**/*.sig
+
+  # NOTE: job-level `permissions` REPLACES the workflow-level block, so this
+  # job gets ONLY `issues: write` (least privilege). A sparse checkout is
+  # still required: without a git repo the `gh` CLI fails every API call
+  # with "not a git repository" (observed 2026-10-02), so failure reports
+  # silently never file.
+  report-failures:
+    name: Report failures
+    needs: [build, release]
+    if: always()
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+      contents: read
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - name: Check out repository (gh CLI needs repo context)
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 1
+      - name: File or update nightly-failure issue
+        run: |
+          FAILED=""
+          [ "${{ needs.build.result }}" != "success" ] && FAILED="$FAILED build(${{ needs.build.result }})"
+          [ "${{ needs.release.result }}" != "success" ] && FAILED="$FAILED release(${{ needs.release.result }})"
+          if [ -z "$FAILED" ]; then echo "Nightly green — nothing to report."; exit 0; fi
+          gh run view "${{ github.run_id }}" --log-failed > failed.log 2>&1 || echo "(log unavailable)" > failed.log
+          BODY="Nightly run ${{ github.run_id }} failed:$FAILED @ ${{ github.sha }} — see \`gh run view ${{ github.run_id }} --log-failed\`.\n\n\`\`\`\n$(tail -c 3000 failed.log)\n\`\`\`"
+          EXISTING=$(gh issue list --label nightly-failure --state open --json number -q '.[0].number' || true)
+          if [ -n "$EXISTING" ]; then
+            gh issue comment "$EXISTING" --body "$BODY"
+          else
+            gh issue create --title "Nightly ${{ github.run_id }} failures" --label "ci,nightly,nightly-failure" --body "$BODY"
+          fi

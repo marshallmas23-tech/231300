@@ -1,0 +1,32 @@
+
+build/
+debug/
+dist/
+*.dll
+.DS_Store
+.env*
+*.exe
+.idea/
+*.log
+# Node.js
+node_modules/
+# OS
+*.prof*
+release/
+*.rlib
+*.rs.bk
+# Rust
+src-tauri/target/
+*.swp
+target
+target/
+# Tauri
+Thumbs.db
+*.tmp
+# Playwright / test outputs (P2)
+playwright-report/
+test-results/
+coverage/
+*.tsbuildinfo
+# Universal
+.vscode/
