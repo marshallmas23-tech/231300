@@ -1041,7 +1041,7 @@ dependencies = [
  "minisign-verify",
  "objc2 0.6.4",
  "objc2-av-foundation",
- "rand 0.8.6",
+ "rand 0.8.8",
  "regex",
  "reqwest 0.12.28",
  "semver",
@@ -1059,7 +1059,7 @@ dependencies = [
  "tempfile",
  "tokio",
  "tokio-stream",
- "toml 0.8.2",
+ "toml 1.1.2+spec-1.1.0",
  "tts",
  "uuid",
  "xcap",
@@ -1416,7 +1416,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d045de693cb712d0b22c6a64be5b953f67b3ce00ab5ad3dd5d8b441886ab8e1a"
 dependencies = [
  "quote",
- "syn 3.0.6",
+ "syn 2.0.117",
 ]
 
 [[package]]
