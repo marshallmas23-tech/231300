@@ -1,0 +1,94 @@
+[package]
+name = "clickyx"
+version = "0.2.3"
+description = "ClickyX - Cross-platform AI companion"
+authors = ["ClickyX Contributors"]
+repository = "https://github.com/unn-Known1/clickyX"
+homepage = "https://clickyx.ai"
+keywords = ["ai", "desktop", "assistant", "tauri", "computer-use"]
+edition = "2021"
+default-run = "clickyx"
+
+[lib]
+name = "clickyx_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[[bin]]
+name = "clickyx"
+path = "src/main.rs"
+
+[[example]]
+name = "export_types"
+path = "examples/export_types.rs"
+required-features = ["specta-export"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+embed-resource = "3"
+
+[dependencies]
+# R-MIN-2: `macos-private-api` is intentionally enabled globally — it only
+# takes effect on macOS builds (transparent overlay); harmless elsewhere.
+tauri = { version = "2", features = ["tray-icon", "macos-private-api"] }
+tauri-plugin-global-shortcut = "2"
+tauri-plugin-shell = "2"
+tauri-plugin-deep-link = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+actix-web = "4"
+actix-rt = "2"
+tokio = { version = "1", features = ["full"] }
+tokio-stream = { version = "0.1", features = ["sync"] }
+dirs = "6"
+log = "0.4"
+env_logger = "0.11"
+reqwest = { version = "0.12", features = ["json", "stream", "multipart"] }
+async-trait = "0.1"
+futures-util = "0.3"
+regex = "1"
+cpal = "0.15"
+hound = "3.5"
+uuid = { version = "1", features = ["v4"] }
+xcap = "0.9"
+base64 = "0.23"
+toml = "0.8"
+image = { version = "0.25", default-features = false, features = ["jpeg"] }
+actix-cors = "0.7"
+subtle = "2"
+enigo = { version = "0.2", features = ["serde"] }
+tts = "0.26"
+specta = { version = "2.0.0-rc.22", features = ["export"], optional = true }
+specta-typescript = { version = "0.0.9", optional = true }
+tauri-plugin-single-instance = "2.0.0-rc.0"
+aes-gcm = "0.11.1"
+rand = "0.8.5"
+hex = "0.4.3"
+semver = "1.0.28"
+minisign-verify = "0.2.5"
+keyring = "4.2.0"
+arboard = "3"
+
+# #113: in-process TCC microphone/camera prompt on macOS. AVFoundation-only,
+# macOS-gated so Linux/Windows builds and lockfiles are unaffected.
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2 = "0.6"
+block2 = "0.6"
+objc2-av-foundation = "0.3"
+
+[dev-dependencies]
+actix-http = "3.13.6"
+tempfile = "3"
+
+[features]
+specta-export = ["specta", "specta-typescript"]
+
+[profile.release]
+opt-level = 3
+lto = "fat"
+strip = "symbols"
+codegen-units = 1
+
+# The profile that 'dist' will build with
+[profile.dist]
+inherits = "release"
+lto = "thin"
