@@ -669,5 +669,14 @@
     "started": "Génération démarrée…",
     "failedToast": "Échec : {{err}}",
     "savedLocal": "Modèle enregistré localement — cliquez sur Télécharger pour sauver le GLB."
+  },
+  "t88": {
+    "title": "88 Trader (facultatif)",
+    "enable": "Activer le mode 88 Trader",
+    "hint": "Compagnon de trading d'analyse uniquement : une seconde fenêtre de graphique qui explique à voix haute ce qu'affiche votre application de trading, met en évidence bougies, niveaux et zones pendant qu'il parle, et mesure l'activité récente acheteuse/vendeuse agressive du flux public de Coinbase. Il ne passe jamais d'ordres. Désactivé par défaut — ClickyX fonctionne comme avant tant qu'il est désactivé.",
+    "instrument": "Instrument (Coinbase)",
+    "open": "Ouvrir la fenêtre 88 Trader",
+    "paletteOpen": "Ouvrir 88 Trader",
+    "paletteOpenDesc": "Ouvrir la fenêtre d'analyse 88 Trader"
   }
 }

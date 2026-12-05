@@ -14,6 +14,7 @@ pub mod overlay_cmds;
 pub mod panel_cmds;
 pub mod screen_cmds;
 pub mod system_cmds;
+pub mod trader88_cmds;
 pub mod types;
 
 pub use agent_cmds::*;
@@ -29,4 +30,5 @@ pub use overlay_cmds::*;
 pub use panel_cmds::*;
 pub use screen_cmds::*;
 pub use system_cmds::*;
+pub use trader88_cmds::*;
 pub use types::*;
