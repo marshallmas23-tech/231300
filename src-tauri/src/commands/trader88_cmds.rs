@@ -1,0 +1,117 @@
+//! trader88_cmds: 88 Trader optional mode (analysis only).
+//!
+//! 88 Trader never places, modifies or cancels orders, and — unlike
+//! `chat_with_vision` — its analysis command NEVER executes guidance tags
+//! (`[POINT:…]` would click). The raw model reply is returned to the 88 Trader
+//! window, which parses its own JSON contract and draws highlights on its own
+//! chart.
+
+use tauri::{AppHandle, Manager};
+
+use crate::ai;
+use crate::config;
+
+/// Window label of the 88 Trader window (also listed in capabilities/default.json).
+pub const TRADER88_WINDOW_LABEL: &str = "trader-88";
+
+/// Parse `data:<mime>;base64,<b64>` URLs (or bare base64 PNG) into image inputs.
+fn parse_image_inputs(images: &[String]) -> Vec<ai::ImageInput> {
+    images
+        .iter()
+        .filter_map(|data_url| {
+            if let Some(rest) = data_url.strip_prefix("data:") {
+                let parts: Vec<&str> = rest.splitn(2, ';').collect();
+                if parts.len() == 2 {
+                    let b64 = parts[1].strip_prefix("base64,").unwrap_or(parts[1]);
+                    Some(ai::ImageInput {
+                        media_type: parts[0].to_string(),
+                        data: b64.to_string(),
+                    })
+                } else {
+                    None
+                }
+            } else if data_url.is_empty() {
+                None
+            } else {
+                Some(ai::ImageInput {
+                    media_type: "image/png".into(),
+                    data: data_url.clone(),
+                })
+            }
+        })
+        .collect()
+}
+
+/// Analysis-only model call for 88 Trader. Returns the raw reply text.
+/// Guidance tags are deliberately NOT executed here.
+#[tauri::command]
+pub async fn trader88_analyze(
+    app: AppHandle,
+    prompt: String,
+    images: Vec<String>,
+    model: Option<String>,
+) -> Result<String, String> {
+    let config = config::load_config(&app).unwrap_or_default();
+    let msg = ai::ChatMessage {
+        role: "user".into(),
+        content: prompt,
+    };
+    let model =
+        model.unwrap_or_else(|| ai::get_default_model(&config.ai, &config.ai.default_provider));
+    let provider = ai::create_provider_for_model(&config.ai, &model).map_err(|e| format!("{e}"))?;
+    let image_inputs = parse_image_inputs(&images);
+    let response = if image_inputs.is_empty() {
+        provider.chat(&[msg], &model).await
+    } else {
+        provider
+            .chat_with_vision(&[msg], &model, &image_inputs)
+            .await
+    };
+    response.map_err(|e| format!("{e}"))
+}
+
+/// Open (or focus) the separate 88 Trader window.
+#[tauri::command]
+pub fn open_trader88_window(app: AppHandle) -> Result<(), String> {
+    use tauri::webview::WebviewWindowBuilder;
+    use tauri::WebviewUrl;
+
+    if let Some(existing) = app.get_webview_window(TRADER88_WINDOW_LABEL) {
+        existing.show().ok();
+        existing.set_focus().ok();
+        return Ok(());
+    }
+
+    WebviewWindowBuilder::new(
+        &app,
+        TRADER88_WINDOW_LABEL,
+        WebviewUrl::App("trader88.html".into()),
+    )
+    .title("88 Trader — ClickyX")
+    .inner_size(1180.0, 760.0)
+    .min_inner_size(820.0, 560.0)
+    .resizable(true)
+    .build()
+    .map(|_| ())
+    .map_err(|e| format!("Failed to open 88 Trader: {e}"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parses_data_urls_and_bare_base64() {
+        let imgs = parse_image_inputs(&[
+            "data:image/jpeg;base64,QUJD".to_string(),
+            "UE5H".to_string(),
+            String::new(),
+            "data:broken".to_string(),
+        ]);
+        assert_eq!(imgs.len(), 2);
+        assert_eq!(imgs[0].media_type, "image/jpeg");
+        assert_eq!(imgs[0].data, "QUJD");
+        assert_eq!(imgs[1].media_type, "image/png");
+        assert_eq!(imgs[1].data, "UE5H");
+    }
+}

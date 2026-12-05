@@ -30,6 +30,7 @@ export default defineConfig({
         main: "index.html",
         overlay: "src/overlay/index.html",
         "agent-hud": "agent-hud.html",
+        trader88: "trader88.html",
       },
     },
   },

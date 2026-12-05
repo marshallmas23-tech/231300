@@ -667,5 +667,14 @@
     "started": "Generation started…",
     "failedToast": "Failed: {{err}}",
     "savedLocal": "Model saved locally — click Download to save the GLB file."
+  },
+  "t88": {
+    "title": "88 Trader (optional)",
+    "enable": "Enable 88 Trader mode",
+    "hint": "Analysis-only trading companion: a second chart window that explains what's on your trading app by voice, highlights candles, levels and zones as it talks, and measures recent buyer/seller-initiated trade activity from Coinbase's public feed. It never places orders. Off by default — ClickyX works exactly as before while it's off.",
+    "instrument": "Instrument (Coinbase)",
+    "open": "Open 88 Trader window",
+    "paletteOpen": "Open 88 Trader",
+    "paletteOpenDesc": "Open the 88 Trader analysis window"
   }
 }
