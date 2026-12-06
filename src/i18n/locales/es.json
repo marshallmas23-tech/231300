@@ -667,5 +667,14 @@
     "started": "Generación iniciada…",
     "failedToast": "Falló: {{err}}",
     "savedLocal": "Modelo guardado local — pulsa Descargar para guardar el GLB."
+  },
+  "t88": {
+    "title": "ADA Trader (opcional)",
+    "enable": "Activar ADA Trader",
+    "hint": "ADA Trader abre una segunda ventana con un gráfico. Mira tu app de trading, explica lo que pasa con palabras sencillas y marca cada punto en su gráfico mientras habla. También muestra si ahora empujan más los compradores o los vendedores, con operaciones reales de Coinbase. Solo explica. Nunca compra ni vende. Está apagado hasta que lo actives, y ClickyX funciona igual mientras esté apagado.",
+    "instrument": "Mercado a seguir (de Coinbase)",
+    "open": "Abrir ADA Trader",
+    "paletteOpen": "Abrir ADA Trader",
+    "paletteOpenDesc": "Abrir la ventana de gráfico de ADA Trader"
   }
 }

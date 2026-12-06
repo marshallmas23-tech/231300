@@ -142,7 +142,21 @@ pub(crate) fn register_hotkeys(app: &AppHandle) -> Result<(), String> {
                                 Some(audio::PipelineState::Listening)
                             );
                             if is_listening {
-                                let _ = pipe.stop_ptt_and_transcribe();
+                                // Surface the push-to-talk transcript the same way
+                                // always-on does, so listeners (e.g. ADA Trader) can
+                                // use it. The main window only reacts to
+                                // "auto_transcript", so default behavior is unchanged.
+                                if let Ok(text) = pipe.stop_ptt_and_transcribe() {
+                                    if !text.trim().is_empty() {
+                                        let _ = handler_app.emit(
+                                            "voice-transcript",
+                                            serde_json::json!({
+                                                "type": "ptt_transcript",
+                                                "text": text
+                                            }),
+                                        );
+                                    }
+                                }
                                 if let Some(state) =
                                     handler_app.try_state::<Mutex<commands::AppState>>()
                                 {
@@ -700,6 +714,8 @@ pub fn run() {
             commands::cua_scroll,
             commands::set_agent_voice_triggers,
             commands::open_agent_hud,
+            commands::open_trader88_window,
+            commands::trader88_analyze,
             commands::agent_attach_files,
             commands::test_mcp_server,
             commands::get_3d_model_task,

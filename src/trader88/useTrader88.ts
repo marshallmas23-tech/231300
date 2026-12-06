@@ -1,0 +1,451 @@
+/**
+ * useTrader88 — the ADA Trader engine for the ADA Trader window.
+ *
+ * Owns: settings, chart candles (react-query), the live trade feed + tape,
+ * the 1 Hz pressure reading, chart↔feed match, screen tracking, and the
+ * voice question → analysis → synchronized speech/highlight flow.
+ *
+ * Analysis only — nothing here can place orders or click on the desktop.
+ */
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { commands, isTauri, listen } from "../bindings";
+import { CoinbaseTradeFeed, COINBASE_EXCHANGE_ID, candlesUrl, parseCoinbaseCandles, type SocketLike } from "./coinbase";
+import { DemoSocket, demoCandles } from "./demoFeed";
+import { computeLevels } from "./levels";
+import { feedUsableForChart, matchInstrument } from "./instrument";
+import { computePressure, detectShift, type PressureReading } from "./pressure";
+import { buildAnalysisPrompt } from "./prompt";
+import { parseAnalysis } from "./response";
+import { ScreenTracker } from "./screenTracker";
+import { loadTrader88Settings, saveTrader88Settings, TRADER88_STORAGE_KEY, type Trader88Settings } from "./settings";
+import { explainPressure } from "./shift";
+import { makeTtsSpeaker, speakSegments, type SpeechHandle } from "./speech";
+import { TradeTape, mergeTradesIntoCandles, niceStep, volumeAtPrice } from "./tape";
+import { collectEvidence, type Evidence } from "./evidence";
+import type { Candle, FeedStatus, Highlight, Instrument, ScreenInstrument, Segment } from "./types";
+
+export type AskState = "idle" | "listening" | "capturing" | "thinking" | "speaking" | "error";
+
+export interface Turn {
+  id: number;
+  question: string;
+  segments: Segment[];
+  screenSource: "tracked" | "screens" | "none";
+  fallback: boolean;
+  error?: string;
+  /** Built locally from trade data (no AI, no screenshot). */
+  local?: boolean;
+  at: number;
+}
+
+/** True in the browser preview / Playwright (no Tauri): use demo market data. */
+export const DEMO_MODE = !isTauri || (typeof location !== "undefined" && /[?&]demo=1/.test(location.search));
+
+export function useTrader88() {
+  const [settings, setSettingsState] = useState<Trader88Settings>(() => loadTrader88Settings());
+  const intervalMs = settings.granularity * 1000;
+  const instrument: Instrument = useMemo(
+    () => ({ exchange: COINBASE_EXCHANGE_ID, symbol: settings.productId }),
+    [settings.productId],
+  );
+
+  const updateSettings = useCallback((patch: Partial<Trader88Settings>) => {
+    setSettingsState((prev) => saveTrader88Settings({ ...prev, ...patch }));
+  }, []);
+
+  // Keep in sync with the main window's settings card.
+  useEffect(() => {
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === TRADER88_STORAGE_KEY) setSettingsState(loadTrader88Settings());
+    };
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
+  }, []);
+
+  // ── Chart candles (public REST; demo data in the browser preview) ─────────
+  const candlesQuery = useQuery({
+    queryKey: ["trader88-candles", settings.productId, settings.granularity, DEMO_MODE],
+    queryFn: async (): Promise<Candle[]> => {
+      if (DEMO_MODE) return demoCandles(settings.granularity);
+      const res = await fetch(candlesUrl(settings.productId, settings.granularity));
+      if (!res.ok) throw new Error(`Coinbase candles HTTP ${res.status} for ${settings.productId}`);
+      return parseCoinbaseCandles(await res.json());
+    },
+    refetchInterval: 60_000,
+    staleTime: 30_000,
+  });
+
+  // ── Live trade feed ───────────────────────────────────────────────────────
+  const tapeRef = useRef(new TradeTape());
+  const [feedStatus, setFeedStatus] = useState<FeedStatus>("off");
+  const [feedDetail, setFeedDetail] = useState<string>("");
+  const lastMessageAtRef = useRef<number | null>(null);
+  const feedSinceRef = useRef<number | null>(null);
+  const [tapeVersion, setTapeVersion] = useState(0);
+
+  useEffect(() => {
+    tapeRef.current = new TradeTape();
+    lastMessageAtRef.current = null;
+    feedSinceRef.current = null;
+    setTapeVersion((v) => v + 1);
+    if (!settings.feedEnabled) {
+      setFeedStatus("off");
+      setFeedDetail("Live trades are turned off.");
+      return;
+    }
+    const feed = new CoinbaseTradeFeed(
+      {
+        productId: settings.productId,
+        socketFactory: DEMO_MODE ? () => new DemoSocket() as SocketLike : undefined,
+      },
+      {
+        onTrade: (t) => {
+          if (tapeRef.current.add(t) && feedSinceRef.current == null) feedSinceRef.current = t.time;
+        },
+        onActivity: (at) => {
+          lastMessageAtRef.current = at;
+        },
+        onState: (s, detail) => {
+          setFeedStatus(s);
+          setFeedDetail(detail ?? "");
+        },
+      },
+    );
+    feed.start();
+    return () => feed.stop();
+  }, [settings.productId, settings.feedEnabled]);
+
+  // ── Screen tracking (reuses ClickyX auto-capture) ─────────────────────────
+  const trackerRef = useRef<ScreenTracker | null>(null);
+  if (!trackerRef.current) {
+    trackerRef.current = new ScreenTracker({
+      captureFocusedWindow: () => commands.captureFocusedWindow(),
+      captureScreens: () => commands.captureScreens(),
+      selfFocused: () => document.hasFocus(),
+    });
+  }
+  const [trackedAt, setTrackedAt] = useState<number | null>(null);
+  useEffect(() => {
+    if (DEMO_MODE) return;
+    let startedEngine = false;
+    let cancelled = false;
+    const tracker = trackerRef.current!;
+    const poke = () =>
+      void tracker.poke().then(() => {
+        const f = tracker.latest();
+        if (f && !cancelled) setTrackedAt(f.at);
+      });
+    commands
+      .getAutoCaptureStatus()
+      .then((st) => {
+        if (!st?.running && !cancelled) {
+          startedEngine = true;
+          return commands.startAutoCapture(undefined, 2000);
+        }
+      })
+      .catch(() => {
+        /* engine unavailable — interval fallback below still tracks */
+      });
+    const unlisten = listen("auto-capture-frame", poke);
+    const iv = setInterval(poke, 5000);
+    return () => {
+      cancelled = true;
+      clearInterval(iv);
+      void unlisten.then((u) => u());
+      if (startedEngine) void commands.stopAutoCapture().catch(() => {});
+    };
+  }, []);
+
+  // ── 1 Hz tick: pressure, staleness, merged candles ────────────────────────
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const iv = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(iv);
+  }, []);
+
+  const [screenInstrument, setScreenInstrument] = useState<ScreenInstrument | null>(null);
+  const match = useMemo(() => matchInstrument(instrument, screenInstrument), [instrument, screenInstrument]);
+
+  const effectiveFeedStatus: FeedStatus = useMemo(() => {
+    if (feedStatus !== "live") return feedStatus;
+    const last = lastMessageAtRef.current;
+    return last == null || now - last > 10_000 ? "stale" : "live";
+  }, [feedStatus, now]);
+
+  const pressure: PressureReading = useMemo(
+    () =>
+      computePressure({
+        trades: tapeRef.current.all(),
+        now,
+        feedStatus: effectiveFeedStatus,
+        lastMessageAt: lastMessageAtRef.current,
+        match,
+      }),
+    // tapeVersion: a new tape after an instrument switch.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [now, effectiveFeedStatus, match, tapeVersion],
+  );
+
+  const candles = useMemo(() => {
+    const base = candlesQuery.data ?? [];
+    if (!base.length) return base;
+    const from = base[0].time;
+    return mergeTradesIntoCandles(base, tapeRef.current.between(from, Infinity), intervalMs);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [candlesQuery.data, now, intervalMs, tapeVersion]);
+
+  const vap = useMemo(() => {
+    const vis = candles.slice(-120);
+    if (!vis.length) return [];
+    let lo = Infinity;
+    let hi = -Infinity;
+    for (const c of vis) {
+      lo = Math.min(lo, c.low);
+      hi = Math.max(hi, c.high);
+    }
+    return volumeAtPrice(tapeRef.current.between(vis[0].time, Infinity), niceStep(lo, hi, 48));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [candles]);
+
+  const levels = useMemo(() => computeLevels(candles.slice(-120), vap), [candles, vap]);
+
+  const feedUsable = effectiveFeedStatus === "live" && feedUsableForChart(match);
+
+  // ── Highlights, evidence and speech ───────────────────────────────────────
+  const [turns, setTurns] = useState<Turn[]>([]);
+  const [askState, setAskState] = useState<AskState>("idle");
+  const [activeSegmentId, setActiveSegmentId] = useState<string | null>(null);
+  const [activeHighlight, setActiveHighlight] = useState<Highlight | null>(null);
+  const [evidence, setEvidence] = useState<Evidence | null>(null);
+  const speechRef = useRef<SpeechHandle | null>(null);
+  const turnId = useRef(0);
+  const speaker = useMemo(() => makeTtsSpeaker((t) => commands.speakText(t)), []);
+
+  const inspect = useCallback(
+    (h: Highlight) => {
+      setActiveHighlight(h);
+      setEvidence(
+        collectEvidence(h, {
+          tape: tapeRef.current,
+          candles,
+          intervalMs,
+          feedUsable,
+          feedSince: feedSinceRef.current,
+        }),
+      );
+    },
+    [candles, intervalMs, feedUsable],
+  );
+
+  const stopSpeaking = useCallback(() => {
+    speechRef.current?.cancel();
+    speechRef.current = null;
+  }, []);
+
+  const caption = useCallback(
+    (text: string) => {
+      if (!settings.desktopCaptions || DEMO_MODE) return;
+      const x = Math.round((window.screen?.availWidth ?? 1280) / 2);
+      const y = Math.round((window.screen?.availHeight ?? 800) - 140);
+      void commands.overlayShowCaption(text, x, y).catch(() => {});
+    },
+    [settings.desktopCaptions],
+  );
+
+  const playSegments = useCallback(
+    (segments: Segment[]) => {
+      stopSpeaking();
+      setAskState("speaking");
+      const handle = speakSegments(segments, {
+        speaker,
+        onSegmentStart: (seg) => {
+          setActiveSegmentId(seg.id);
+          if (seg.highlight) setActiveHighlight(seg.highlight);
+          caption(seg.text);
+        },
+        onDone: (cancelled) => {
+          if (speechRef.current === handle) {
+            speechRef.current = null;
+            if (!cancelled) setAskState("idle");
+          }
+        },
+      });
+      speechRef.current = handle;
+    },
+    [speaker, stopSpeaking, caption],
+  );
+
+  // Keep the latest context available to async callbacks.
+  const ctxRef = useRef({ candles, levels, vap, pressure, match, feedUsable, instrument, settings, feedStatus: effectiveFeedStatus, intervalMs });
+  ctxRef.current = { candles, levels, vap, pressure, match, feedUsable, instrument, settings, feedStatus: effectiveFeedStatus, intervalMs };
+
+  const ask = useCallback(
+    async (question: string) => {
+      const q = question.trim();
+      if (!q) return;
+      stopSpeaking();
+      const id = ++turnId.current;
+      setAskState("capturing");
+      const shot = await trackerRef.current!.imagesForQuestion();
+      const c = ctxRef.current;
+      setAskState("thinking");
+      const statusText =
+        c.feedStatus === "live"
+          ? `live Coinbase ${c.instrument.symbol} trades`
+          : c.feedStatus === "stale"
+            ? "feed is stale (no recent messages)"
+            : c.feedStatus === "unsupported"
+              ? "no feed adapter for this exchange"
+              : `feed ${c.feedStatus}`;
+      const prompt = buildAnalysisPrompt({
+        question: q,
+        instrument: c.instrument,
+        intervalSec: c.intervalMs / 1000,
+        candles: c.candles,
+        levels: c.levels,
+        hasScreenshot: shot.images.length > 0,
+        feed: { usable: c.feedUsable, statusText, match: c.match, pressure: c.pressure, vap: c.vap },
+      });
+      try {
+        const raw = await commands.trader88Analyze(prompt, shot.images, null);
+        if (id !== turnId.current) return; // superseded by a newer question
+        let analysis = parseAnalysis(raw ?? "", { candles: c.candles, intervalMs: c.intervalMs, feedUsable: c.feedUsable, screenshotAttached: shot.images.length > 0 });
+        if (analysis.screenInstrument) {
+          setScreenInstrument(analysis.screenInstrument);
+          const m = matchInstrument(c.instrument, analysis.screenInstrument);
+          if (m.state === "mismatch" && c.feedUsable) {
+            // The screen shows a different instrument/exchange: re-label any feed claims.
+            analysis = parseAnalysis(raw ?? "", { candles: c.candles, intervalMs: c.intervalMs, feedUsable: false, screenshotAttached: shot.images.length > 0 });
+          }
+        }
+        setTurns((t) => [
+          { id, question: q, segments: analysis.segments, screenSource: shot.source, fallback: analysis.fallback, at: Date.now() },
+          ...t,
+        ].slice(0, 20));
+        playSegments(analysis.segments);
+      } catch (e) {
+        if (id !== turnId.current) return;
+        const msg = String(e instanceof Error ? e.message : e);
+        setTurns((t) => [
+          { id, question: q, segments: [], screenSource: shot.source, fallback: true, error: msg, at: Date.now() },
+          ...t,
+        ]);
+        setAskState("error");
+      }
+    },
+    [playSegments, stopSpeaking],
+  );
+
+  // ── Voice: in-window hold-to-talk + ClickyX always-on / PTT transcripts ──
+  const startListening = useCallback(async () => {
+    stopSpeaking();
+    try {
+      await commands.startRecording();
+      setAskState("listening");
+    } catch (e) {
+      setAskState("error");
+      setTurns((t) => [{ id: ++turnId.current, question: "Voice question", segments: [], screenSource: "none", fallback: true, error: `The microphone didn't start. Check that ClickyX can use your mic. (${String(e)})`, at: Date.now() }, ...t]);
+    }
+  }, [stopSpeaking]);
+
+  const stopListening = useCallback(async () => {
+    try {
+      const text = await commands.stopRecording();
+      if (text && text.trim()) await ask(text);
+      else setAskState("idle");
+    } catch {
+      setAskState("idle");
+    }
+  }, [ask]);
+
+  const answerVoiceRef = useRef(settings.answerVoice);
+  answerVoiceRef.current = settings.answerVoice;
+  useEffect(() => {
+    const un = listen<{ type: string; text: string }>("voice-transcript", (e) => {
+      const p = e.payload;
+      if (!answerVoiceRef.current || !p?.text) return;
+      if (p.type === "auto_transcript" || p.type === "ptt_transcript") void ask(p.text);
+    });
+    return () => void un.then((u) => u());
+  }, [ask]);
+
+  // ── Pressure shifts ───────────────────────────────────────────────────────
+  const prevPressure = useRef<PressureReading | null>(null);
+  const [lastShiftAt, setLastShiftAt] = useState<number | null>(null);
+  useEffect(() => {
+    const prev = prevPressure.current;
+    prevPressure.current = pressure;
+    if (detectShift(prev, pressure)) {
+      setLastShiftAt(pressure.windowEnd);
+      if (settings.announceShifts && askState === "idle") {
+        playSegments(explainPressure(pressure, instrument.symbol, candles, intervalMs, true));
+      }
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pressure]);
+
+  const explainMeter = useCallback(() => {
+    const segs = explainPressure(pressure, instrument.symbol, candles, intervalMs, false);
+    const zone = segs.find((s) => s.highlight)?.highlight;
+    setEvidence({
+      title: `Buyers vs. sellers · last ${Math.round((pressure.windowEnd - pressure.windowStart) / 1000)} seconds`,
+      from: pressure.windowStart,
+      to: pressure.windowEnd,
+      priceLow: pressure.priceLow ?? 0,
+      priceHigh: pressure.priceHigh ?? 0,
+      trades: pressure.trades,
+      buyVolume: pressure.buyVolume,
+      sellVolume: pressure.sellVolume,
+      byPrice: pressure.trades.length
+        ? volumeAtPrice(pressure.trades, niceStep(pressure.priceLow ?? 0, pressure.priceHigh ?? 1, 12))
+        : [],
+      note: pressure.status === "ok" ? null : pressure.statusDetail,
+    });
+    if (zone) setActiveHighlight(zone);
+    setTurns((t) => [{ id: ++turnId.current, question: "What is the buyers vs. sellers meter showing?", segments: segs, screenSource: "none", fallback: false, local: true, at: Date.now() }, ...t]);
+    playSegments(segs);
+  }, [pressure, instrument.symbol, candles, intervalMs, playSegments]);
+
+  return {
+    settings,
+    updateSettings,
+    instrument,
+    intervalMs,
+    candles,
+    candlesError: candlesQuery.error ? String((candlesQuery.error as Error).message ?? candlesQuery.error) : null,
+    candlesLoading: candlesQuery.isLoading,
+    levels,
+    vap,
+    feedStatus: effectiveFeedStatus,
+    feedDetail,
+    feedUsable,
+    feedSince: feedSinceRef.current,
+    tapeSize: tapeRef.current.size,
+    match,
+    screenInstrument,
+    pressure,
+    lastShiftAt,
+    trackedAt,
+    turns,
+    askState,
+    activeSegmentId,
+    activeHighlight,
+    setActiveHighlight,
+    evidence,
+    closeEvidence: () => setEvidence(null),
+    inspect,
+    ask,
+    startListening,
+    stopListening,
+    stopSpeaking: () => {
+      stopSpeaking();
+      setAskState("idle");
+    },
+    explainMeter,
+    replaySegments: playSegments,
+    now,
+  };
+}
+
+export type Trader88Engine = ReturnType<typeof useTrader88>;

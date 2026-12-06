@@ -186,6 +186,23 @@ export function invoke<T>(cmd: string, args?: any): Promise<T> {
         '[{"side":"her","text":"hey, are you free tonight?"},{"side":"me","text":"maybe — what did you have in mind?"}]',
       ) as any;
     }
+    if (cmd === "trader88_analyze") {
+      // Browser preview: deterministic analysis built from the prompt's own data.
+      return import("./trader88/mockAnalysis").then((m) => m.mockTrader88Analysis(String(args?.prompt ?? ""))) as any;
+    }
+    if (cmd === "capture_screens" || cmd === "capture_focused_window") {
+      // Browser preview: a 1×1 placeholder so screenshot-dependent flows run.
+      const img = { id: 0, width: 1, height: 1, data: "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=" };
+      return Promise.resolve(cmd === "capture_screens" ? [img] : img) as any;
+    }
+    if (cmd === "speak_text") {
+      // No TTS in the browser preview: empty bytes ⇒ callers fall back to captions.
+      return Promise.resolve([]) as any;
+    }
+    if (cmd === "open_trader88_window") {
+      if (typeof window !== "undefined") window.open("/trader88.html", "trader-88");
+      return Promise.resolve(undefined) as any;
+    }
     if (cmd === "jarvis_extract") {
       return Promise.resolve({
         title: "Mock Chat",
@@ -845,6 +862,15 @@ export const commands = {
   overlayShowShape: (shapeType: string, x1: number, y1: number, x2: number, y2: number, label?: string) => invoke<void>("overlay_show_shape", { shapeType, x1, y1, x2, y2, label }),
   overlayClear: () => invoke<void>("overlay_clear"),
   setOverlayVisible: (visible: boolean) => invoke<void>("set_overlay_visible", { visible }),
+
+  // Voice output (ClickyX's configured TTS; empty bytes when system TTS already spoke)
+  speakText: (text: string) => invoke<number[]>("speak_text", { text }),
+
+  // ADA Trader (optional, analysis-only mode)
+  openTrader88Window: () => invoke<void>("open_trader88_window"),
+  /** Analysis-only model call: never executes guidance/click tags. Returns raw reply text. */
+  trader88Analyze: (prompt: string, images: string[], model: string | null) =>
+    invoke<string>("trader88_analyze", { prompt, images, model }),
 
   // Agent HUD
   openAgentHud: (slug: string) => invoke<void>("open_agent_hud", { slug }),

@@ -667,5 +667,14 @@
     "started": "Generation started…",
     "failedToast": "Failed: {{err}}",
     "savedLocal": "Model saved locally — click Download to save the GLB file."
+  },
+  "t88": {
+    "title": "ADA Trader (optional)",
+    "enable": "Turn on ADA Trader",
+    "hint": "ADA Trader opens a second chart window. It looks at your trading app, explains what's going on in plain words, and marks each spot on its chart as it talks. It also shows whether buyers or sellers are pushing harder right now, using real trades from Coinbase. It only explains. It never buys or sells. It's off unless you turn it on, and ClickyX works the same as before while it's off.",
+    "instrument": "Market to watch (from Coinbase)",
+    "open": "Open ADA Trader",
+    "paletteOpen": "Open ADA Trader",
+    "paletteOpenDesc": "Open the ADA Trader chart window"
   }
 }

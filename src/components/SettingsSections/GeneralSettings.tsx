@@ -7,6 +7,7 @@ import { AppearanceSettings } from "./AppearanceSettings";
 import { OverlayPrefsSettings } from "./OverlayPrefsSettings";
 import { CaptureSettings } from "./CaptureSettings";
 import { SUPPORTED_LOCALES } from "../../i18n";
+import Trader88SettingsCard from "../../trader88/Trader88SettingsCard";
 
 function GeneralSettings() {
   const { t, i18n } = useTranslation();
@@ -77,6 +78,8 @@ function GeneralSettings() {
       <AppearanceSettings config={config} onConfigUpdate={syncConfigCache} />
       <OverlayPrefsSettings config={config} onConfigUpdate={syncConfigCache} />
       <CaptureSettings />
+      {/* Optional, off by default: the ADA Trader analysis mode. */}
+      <Trader88SettingsCard />
     </>
   );
 }

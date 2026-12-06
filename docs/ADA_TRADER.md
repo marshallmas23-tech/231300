@@ -1,0 +1,59 @@
+# ADA Trader — optional analysis mode
+
+ADA Trader is an **optional, analysis-only** mode for ClickyX. It never places, modifies or cancels orders, and its AI call never executes ClickyX's click/guidance tags. With the mode **off (the default)** ClickyX behaves exactly as before.
+
+## How to try it
+
+### Standard ClickyX (mode off)
+Nothing to do. The mode is off by default. The only visible addition is an **ADA Trader (optional)** card at the bottom of **Settings › General**, with its checkbox unchecked. No palette entry, no window, no feed, no extra capture.
+
+### ADA Trader mode
+1. In ClickyX, set an AI provider that supports images (Settings › AI Providers). Optionally set a TTS voice (Settings › Voice). Without a TTS key, explanations still appear as synchronized captions.
+2. Go to **Settings › General › ADA Trader**, tick **Enable ADA Trader mode**, and pick the Coinbase instrument that matches your chart (default `BTC-USD`).
+3. Click **Open ADA Trader window**, or use the command palette (Ctrl/Cmd+K → "Open ADA Trader").
+4. Keep your live chart open in your usual trading app. Look at it, then ask:
+   - **Voice:** hold **Hold to ask** in the ADA Trader window, use ClickyX's push-to-talk hotkey, or speak in always-on mode.
+   - **Typed:** use the text box under the button.
+5. ADA Trader captures the trading app you were last focused on (through ClickyX's auto-capture tracking), explains it out loud section by section, and highlights each candle, level or zone on its own chart as it speaks.
+6. Click any highlight, candle or explanation line to see the supporting trades. Press **▶ Replay sequence** to step through them.
+7. Click the **buyers vs. sellers meter** (the pressure meter) to see the last 30 s breakdown, highlight that window on the chart, and replay the price response.
+
+Browser preview (no desktop app): `npm run dev`, then open `http://localhost:1420/trader88.html`. It uses simulated data in Coinbase's real message format and a mocked AI reply. The window is labelled "Browser preview — simulated data".
+
+## Plain language
+All ADA Trader text is written for an average American adult, at about a 6th–8th grade reading level or easier.
+- **Labels:** "Buyers vs. sellers", "Buyers pushed / Sellers pushed", "Price floor / Price ceiling", "Signs the idea is wrong", "Live trades: On / Delayed".
+- **Source badges:** **Seen on your chart** (screen), **Trade data** (feed), **Best guess** (interpretation).
+- **AI answers:** the prompt asks for short sentences and everyday words. Any trading word that can't be avoided gets a short explanation.
+- **Glossary:** a "New to this? What the words mean" guide defines the few terms that remain (candle, support, resistance, absorption, setup).
+- **Measured level:** Flesch-Kincaid grade ≈ 3 across the window text, generated messages and settings card (it was ≈ 7–9 before). A scan of everything visible finds no jargon.
+- **Guard tests:** `pressure.test.ts` checks that meter messages contain no jargon and keep sentences at 25 words or fewer.
+
+## What each milestone does
+
+| Milestone | Behavior |
+|---|---|
+| 1 · Two views | Your chart stays in your app. The ADA Trader window has an interactive canvas chart of the same instrument (pan, zoom, crosshair, levels). Each explanation covers what's happening, levels to watch, conditional entry scenarios, what would invalidate them, and practical observations. Speech and highlights advance together, one sentence at a time. |
+| 2 · Live trade feed | Coinbase Exchange public `matches` WebSocket for one instrument. It uses each trade's price, size, timestamp and aggressor (Coinbase's `side` is the maker side, so the aggressor is the opposite). Buyer/seller-initiated volume at price shows on the right of the chart. Highlights are clickable, with a trade list and replay. Each statement is labelled **Screen**, **Feed** or **Interpretation**. The parser re-labels "Feed" claims when the feed isn't usable, and "Screen" claims when no screenshot was attached. Stale, unsupported or mismatched feeds fall back to screen-based explanations. |
+| 3 · Pressure meter | A rolling 30 s window shows buyer- vs seller-initiated volume plus the price change over the same window. It is labelled "Recent trade activity". It shows explicit states for unavailable, mismatch, stale (no messages for 10 s) and low activity (fewer than 8 trades). Shifts are flagged and can be announced. When aggressive buying dominates while price stalls, it shows both measurements and calls seller absorption *one possible interpretation*. |
+
+## Chart ↔ feed matching
+The model reports the exchange, symbol and timeframe it can read on your screen. `matchInstrument` normalizes spellings (`COINBASE:BTCUSD`, `BTC/USD`, `XBTUSD`, perpetual suffixes) and returns:
+- **matched** — exchange and symbol both read and equal.
+- **unverified** — nothing contradicts, but the exchange or symbol couldn't be read.
+- **mismatch** — a different exchange or symbol. Feed numbers are withheld from explanations, the meter shows "Feed doesn't match chart", and a banner offers to switch ADA Trader to the matching Coinbase product when one exists.
+
+## Files
+- `src/trader88/` — core logic (`coinbase`, `tape`, `pressure`, `levels`, `instrument`, `prompt`, `response`, `evidence`, `speech`, `screenTracker`, `settings`, `shift`), the window (`TraderApp`, `components/`), and the main-window hook/card (`useTrader88Mode`, `Trader88SettingsCard`).
+- `src-tauri/src/commands/trader88_cmds.rs` — `trader88_analyze` (analysis-only model call; **does not** execute guidance tags) and `open_trader88_window`.
+- `src-tauri/src/lib.rs` — the push-to-talk hotkey now also emits `voice-transcript` with `type: "ptt_transcript"`. The main window only reacts to `auto_transcript`, so its behavior is unchanged.
+- `trader88.html`, `vite.config.ts` entry, `capabilities/default.json` (`trader-88` window), CSP (`api.exchange.coinbase.com`, `ws-feed.exchange.coinbase.com`, `media-src blob:` for TTS playback).
+- Tests: `src/trader88/core.test.ts`, `pressure.test.ts` (recorded buyer-heavy, seller-heavy, balanced, buying-into-stall, low-activity and stale cases in `__fixtures__/`), `useTrader88Mode.test.ts`, `e2e/trader88.spec.ts`.
+
+## Known limitations
+- One exchange (Coinbase Exchange spot). Charts on other venues (Binance, CME, perpetuals) correctly show **mismatch** and get screen-only explanations.
+- Feed evidence covers only trades received since the ADA Trader window opened. Older candles show "older than the feed's capture".
+- The recorded test cases are synthetic recordings in Coinbase's exact wire format. They were not captured from the live exchange.
+- Reading the chart from a screenshot depends on the vision model. Candle highlights are snapped to real candles on the ADA Trader chart, so they mark the same moment in time, not a pixel on your app.
+- ADA Trader window strings are English-only. The settings card is translated (EN/ES/FR/JA).
+- Desktop captions reuse the overlay caption, placed bottom-center of the primary screen.

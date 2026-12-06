@@ -12,6 +12,7 @@ import { AppProvider, useAppContext } from "./context/AppContext";
 import type { Tab } from "./context/AppContext";
 import { useTranslation, Translation } from "react-i18next";
 import { applyTheme } from "./utils/theme";
+import { useTrader88Mode } from "./trader88/useTrader88Mode";
 import "./styles/theme.css";
 import "./components/OnboardingWizard.css";
 
@@ -107,6 +108,8 @@ function AppInner() {
     useAppContext();
   // S-MIN-6: display path — secrets never enter the app shell.
   const { config, updateConfig, isLoading: configLoading } = usePublicConfig();
+  // Optional ADA Trader mode: registers its palette entry only while enabled.
+  useTrader88Mode({ label: t("t88.paletteOpen"), description: t("t88.paletteOpenDesc") });
   const [animState, setAnimState] = useState<"enter" | "exit" | "">("");
   const [showOnboarding, setShowOnboarding] = useState(false);
   const [showAbout, setShowAbout] = useState(false);

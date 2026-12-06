@@ -669,5 +669,14 @@
     "started": "生成を開始しました…",
     "failedToast": "失敗: {{err}}",
     "savedLocal": "モデルをローカルに保存しました — ダウンロードをクリックしてGLBを保存。"
+  },
+  "t88": {
+    "title": "ADA Trader（オプション）",
+    "enable": "ADA Trader をオンにする",
+    "hint": "ADA Trader は2つ目のチャート画面を開きます。お使いの取引アプリを見て、いま何が起きているかをやさしい言葉で説明し、話しながらチャート上の場所に印をつけます。Coinbase の実際の取引から、いま買い手と売り手のどちらが強く押しているかも表示します。説明するだけで、売買は一切しません。オンにするまでオフのままで、オフの間 ClickyX はこれまでどおり動きます。",
+    "instrument": "見る銘柄（Coinbase）",
+    "open": "ADA Trader を開く",
+    "paletteOpen": "ADA Trader を開く",
+    "paletteOpenDesc": "ADA Trader のチャート画面を開く"
   }
 }
