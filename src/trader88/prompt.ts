@@ -3,7 +3,7 @@
  * of their own trading app) to the configured AI provider.
  *
  * The response contract is JSON so each spoken sentence carries its source
- * label and an optional chart highlight that 88 Trader can draw exactly.
+ * label and an optional chart highlight that ADA Trader can draw exactly.
  */
 import type { Candle, Instrument, Level, MatchResult, PriceVolume } from "./types";
 import type { PressureReading } from "./pressure";
@@ -73,9 +73,9 @@ export function buildAnalysisPrompt(p: PromptInput): string {
     feedBlock = `NO USABLE FEED — ${p.feed.statusText}. ${p.feed.match.reason} Do NOT use source "feed" and do not cite buy/sell volume figures.`;
   }
 
-  return `You are 88 Trader, an analysis-only market explainer inside ClickyX. The user is looking at their own trading app (${
+  return `You are ADA Trader, an analysis-only market explainer inside ClickyX. The user is looking at their own trading app (${
     p.hasScreenshot ? "a screenshot is attached" : "no screenshot is available — rely on the data below"
-  }). 88 Trader also shows its own chart of ${p.instrument.exchange} ${p.instrument.symbol} (${p.intervalSec}s candles); you highlight things on THAT chart using the exact candle times and prices below.
+  }). ADA Trader also shows its own chart of ${p.instrument.exchange} ${p.instrument.symbol} (${p.intervalSec}s candles); you highlight things on THAT chart using the exact candle times and prices below.
 
 USER QUESTION: ${p.question}
 

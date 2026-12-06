@@ -90,9 +90,9 @@ export function collectEvidence(h: Highlight, ctx: EvidenceContext): Evidence {
   if (trades.length === 0) {
     const note =
       ctx.feedSince == null
-        ? "88 Trader hasn't received any trades yet."
+        ? "ADA Trader hasn't received any trades yet."
         : to <= ctx.feedSince
-          ? "This happened before 88 Trader started watching trades (at " +
+          ? "This happened before ADA Trader started watching trades (at " +
             new Date(ctx.feedSince).toLocaleTimeString() +
             "), so there are no trades to show."
           : "No trades happened inside this area.";

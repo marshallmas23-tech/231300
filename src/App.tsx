@@ -108,7 +108,7 @@ function AppInner() {
     useAppContext();
   // S-MIN-6: display path — secrets never enter the app shell.
   const { config, updateConfig, isLoading: configLoading } = usePublicConfig();
-  // Optional 88 Trader mode: registers its palette entry only while enabled.
+  // Optional ADA Trader mode: registers its palette entry only while enabled.
   useTrader88Mode({ label: t("t88.paletteOpen"), description: t("t88.paletteOpenDesc") });
   const [animState, setAnimState] = useState<"enter" | "exit" | "">("");
   const [showOnboarding, setShowOnboarding] = useState(false);

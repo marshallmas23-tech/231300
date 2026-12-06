@@ -866,7 +866,7 @@ export const commands = {
   // Voice output (ClickyX's configured TTS; empty bytes when system TTS already spoke)
   speakText: (text: string) => invoke<number[]>("speak_text", { text }),
 
-  // 88 Trader (optional, analysis-only mode)
+  // ADA Trader (optional, analysis-only mode)
   openTrader88Window: () => invoke<void>("open_trader88_window"),
   /** Analysis-only model call: never executes guidance/click tags. Returns raw reply text. */
   trader88Analyze: (prompt: string, images: string[], model: string | null) =>

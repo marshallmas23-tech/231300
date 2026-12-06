@@ -1,5 +1,5 @@
 /**
- * 88 Trader side panels: pressure meter, explanation (labelled segments),
+ * ADA Trader side panels: pressure meter, explanation (labelled segments),
  * evidence drawer with trade list + replay.
  */
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -126,7 +126,7 @@ export function Explanation({
     return (
       <div className="t88-empty">
         <p>
-          Ask a question out loud, like <em>"What's happening on this chart?"</em> You can also type it. 88 Trader looks at
+          Ask a question out loud, like <em>"What's happening on this chart?"</em> You can also type it. ADA Trader looks at
           your trading screen, explains it in plain words, and marks each spot on this chart as it talks.
         </p>
         <Legend />

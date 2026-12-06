@@ -1,5 +1,5 @@
 /**
- * Browser-preview / E2E stand-in for the AI reply. Builds a valid 88 Trader
+ * Browser-preview / E2E stand-in for the AI reply. Builds a valid ADA Trader
  * JSON analysis from the data block inside the prompt, so highlights land on
  * real candles. Never used inside the Tauri app.
  */

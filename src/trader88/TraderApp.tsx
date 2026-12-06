@@ -1,5 +1,5 @@
 /**
- * 88 Trader window. Your live chart stays in your own trading app; this
+ * ADA Trader window. Your live chart stays in your own trading app; this
  * window shows a synchronized, interactive chart of the same instrument that
  * the assistant highlights while it explains — plus clickable evidence and the
  * pressure meter. Analysis only: no order entry exists anywhere in this UI.
@@ -52,8 +52,8 @@ export default function TraderApp() {
     <div className="t88-app">
       <header className="t88-top">
         <div className="t88-brand">
-          <span className="t88-logo">88</span> Trader
-          <span className="t88-analysis" title="88 Trader only explains what's happening. It can't buy, sell, or touch your account.">
+          <span className="t88-logo">ADA</span> Trader
+          <span className="t88-analysis" title="ADA Trader only explains what's happening. It can't buy, sell, or touch your account.">
             Explains only · never buys or sells
           </span>
           {DEMO_MODE && <span className="t88-demo">Practice mode — fake data</span>}
@@ -99,7 +99,7 @@ export default function TraderApp() {
                 : "? Not sure it matches your chart"}
           </span>
           {!DEMO_MODE && (
-            <span className="t88-pill" title="88 Trader looks at your trading app when you ask a question">
+            <span className="t88-pill" title="ADA Trader looks at your trading app when you ask a question">
               {trackedAgo == null ? "Hasn't seen your screen yet" : `Saw your screen ${trackedAgo} seconds ago`}
             </span>
           )}
@@ -111,7 +111,7 @@ export default function TraderApp() {
           {e.match.reason} So I'll leave trade numbers out of my answers. I can still explain what's on your screen.
           {suggestProduct(e.screenInstrument?.symbol) && suggestProduct(e.screenInstrument?.symbol) !== e.settings.productId && (
             <button onClick={() => e.updateSettings({ productId: suggestProduct(e.screenInstrument?.symbol)! })}>
-              Switch 88 Trader to {suggestProduct(e.screenInstrument?.symbol)}
+              Switch ADA Trader to {suggestProduct(e.screenInstrument?.symbol)}
             </button>
           )}
         </div>
@@ -179,7 +179,7 @@ export default function TraderApp() {
                 value={text}
                 onChange={(ev) => setText(ev.target.value)}
                 placeholder="Or type a question, like: What's going on right now?"
-                aria-label="Ask 88 Trader"
+                aria-label="Ask ADA Trader"
                 data-testid="t88-input"
               />
             </form>

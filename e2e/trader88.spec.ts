@@ -1,7 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
 
 /**
- * 88 Trader (browser preview). Tauri isn't available here, so market data
+ * ADA Trader (browser preview). Tauri isn't available here, so market data
  * comes from the demo feed (real Coinbase wire format through the real
  * parser) and the AI reply comes from the bindings.ts mock, which builds a
  * valid analysis from the prompt's own candle data.
@@ -17,7 +17,7 @@ async function chartPoint(page: Page, pos: { x: number; y: number }) {
   return { x: box.x + pos.x, y: box.y + pos.y };
 }
 
-test.describe("88 Trader window", () => {
+test.describe("ADA Trader window", () => {
   test.beforeEach(async ({ page }) => {
     await page.goto("/trader88.html");
     await expect(page.getByTestId("t88-feed-status")).toContainText("Live trades: On", { timeout: 20_000 });
@@ -118,14 +118,14 @@ test.describe("88 Trader window", () => {
   });
 });
 
-test.describe("88 Trader mode in ClickyX", () => {
+test.describe("ADA Trader mode in ClickyX", () => {
   test("off by default: no palette entry; enabling adds it; disabling removes it", async ({ page }) => {
     await page.goto("/");
     await page.waitForSelector(".tab-bar", { timeout: 10_000 });
 
     await page.keyboard.press("Control+k");
-    await page.locator(".palette-box input").fill("88 trader");
-    await expect(page.locator(".palette-box")).not.toContainText("Open 88 Trader");
+    await page.locator(".palette-box input").fill("ada trader");
+    await expect(page.locator(".palette-box")).not.toContainText("Open ADA Trader");
     await page.keyboard.press("Escape");
 
     await page.click('[role="tab"]:has-text("Settings")');
@@ -133,18 +133,18 @@ test.describe("88 Trader mode in ClickyX", () => {
     await card.scrollIntoViewIfNeeded();
     const toggle = card.getByRole("checkbox");
     await expect(toggle).not.toBeChecked();
-    await expect(card.getByRole("button", { name: "Open 88 Trader", exact: true })).toHaveCount(0);
+    await expect(card.getByRole("button", { name: "Open ADA Trader", exact: true })).toHaveCount(0);
 
     await toggle.check();
-    await expect(card.getByRole("button", { name: "Open 88 Trader", exact: true })).toBeVisible();
+    await expect(card.getByRole("button", { name: "Open ADA Trader", exact: true })).toBeVisible();
     await page.keyboard.press("Control+k");
-    await page.locator(".palette-box input").fill("88 trader");
-    await expect(page.locator(".palette-box")).toContainText("Open 88 Trader");
+    await page.locator(".palette-box input").fill("ada trader");
+    await expect(page.locator(".palette-box")).toContainText("Open ADA Trader");
     await page.keyboard.press("Escape");
 
     await toggle.uncheck();
     await page.keyboard.press("Control+k");
-    await page.locator(".palette-box input").fill("88 trader");
-    await expect(page.locator(".palette-box")).not.toContainText("Open 88 Trader");
+    await page.locator(".palette-box input").fill("ada trader");
+    await expect(page.locator(".palette-box")).not.toContainText("Open ADA Trader");
   });
 });

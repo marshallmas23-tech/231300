@@ -3,9 +3,9 @@
  *
  * Reuses ClickyX's automatic screen tracking: when the auto-capture engine
  * reports a changed frame (`auto-capture-frame`) — or on a slow fallback
- * interval — and the 88 Trader window is NOT focused, the focused window is
+ * interval — and the ADA Trader window is NOT focused, the focused window is
  * captured. Asking a question therefore uses the chart the user was just
- * looking at, not 88 Trader's own window.
+ * looking at, not ADA Trader's own window.
  */
 export interface Frame {
   dataUrl: string;
@@ -17,7 +17,7 @@ export interface Frame {
 export interface TrackerDeps {
   captureFocusedWindow(): Promise<{ data: string; width: number; height: number } | null>;
   captureScreens(): Promise<{ data: string; width: number; height: number }[]>;
-  /** True while the 88 Trader window has focus (frames then would show itself). */
+  /** True while the ADA Trader window has focus (frames then would show itself). */
   selfFocused(): boolean;
   now?(): number;
 }

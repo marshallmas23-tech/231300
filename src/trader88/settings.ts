@@ -1,6 +1,6 @@
 /**
- * 88 Trader mode settings — local-first (localStorage), shared between the
- * main ClickyX window and the 88 Trader window via the `storage` event.
+ * ADA Trader mode settings — local-first (localStorage), shared between the
+ * main ClickyX window and the ADA Trader window via the `storage` event.
  *
  * Default: mode OFF. With the mode off nothing in ClickyX changes.
  */

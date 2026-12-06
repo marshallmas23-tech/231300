@@ -1,5 +1,5 @@
 /**
- * useTrader88 — the 88 Trader engine for the 88 Trader window.
+ * useTrader88 — the ADA Trader engine for the ADA Trader window.
  *
  * Owns: settings, chart candles (react-query), the live trade feed + tape,
  * the 1 Hz pressure reading, chart↔feed match, screen tracking, and the

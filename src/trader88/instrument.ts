@@ -75,7 +75,7 @@ export function normalizeSymbol(raw: string | null | undefined): string | null {
 }
 
 /**
- * Compare what the user's chart shows with the instrument 88 Trader's feed
+ * Compare what the user's chart shows with the instrument ADA Trader's feed
  * is subscribed to.
  *  - matched:    exchange and symbol both read and equal.
  *  - unverified: nothing contradicts, but exchange or symbol couldn't be read.
@@ -88,15 +88,15 @@ export function matchInstrument(feed: Instrument, screen: ScreenInstrument | nul
   const fs = normalizeSymbol(feed.symbol);
 
   if (ss && fs && ss !== fs) {
-    return { state: "mismatch", reason: `Your chart shows ${ss}, but 88 Trader is watching ${fs}.` };
+    return { state: "mismatch", reason: `Your chart shows ${ss}, but ADA Trader is watching ${fs}.` };
   }
   if (sx && fx && sx !== fx) {
     return {
       state: "mismatch",
-      reason: `Your chart is from ${titleCase(sx)}, but 88 Trader's trades come from ${titleCase(fx)}. Trades on different exchanges are not the same.`,
+      reason: `Your chart is from ${titleCase(sx)}, but ADA Trader's trades come from ${titleCase(fx)}. Trades on different exchanges are not the same.`,
     };
   }
-  if (ss && sx) return { state: "matched", reason: `Your chart and 88 Trader both show ${titleCase(fx)} ${fs}.` };
+  if (ss && sx) return { state: "matched", reason: `Your chart and ADA Trader both show ${titleCase(fx)} ${fs}.` };
   const missing = [!sx ? "exchange name" : null, !ss ? "market name" : null].filter(Boolean).join(" or ");
   return {
     state: "unverified",

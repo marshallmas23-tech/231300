@@ -671,12 +671,12 @@
     "savedLocal": "Modèle enregistré localement — cliquez sur Télécharger pour sauver le GLB."
   },
   "t88": {
-    "title": "88 Trader (facultatif)",
-    "enable": "Activer 88 Trader",
-    "hint": "88 Trader ouvre une seconde fenêtre avec un graphique. Il regarde votre application de trading, explique ce qui se passe avec des mots simples et marque chaque point sur son graphique pendant qu'il parle. Il montre aussi si les acheteurs ou les vendeurs poussent le plus en ce moment, à partir de vraies transactions Coinbase. Il ne fait qu'expliquer. Il n'achète et ne vend jamais. Il reste éteint tant que vous ne l'activez pas, et ClickyX fonctionne comme avant.",
+    "title": "ADA Trader (facultatif)",
+    "enable": "Activer ADA Trader",
+    "hint": "ADA Trader ouvre une seconde fenêtre avec un graphique. Il regarde votre application de trading, explique ce qui se passe avec des mots simples et marque chaque point sur son graphique pendant qu'il parle. Il montre aussi si les acheteurs ou les vendeurs poussent le plus en ce moment, à partir de vraies transactions Coinbase. Il ne fait qu'expliquer. Il n'achète et ne vend jamais. Il reste éteint tant que vous ne l'activez pas, et ClickyX fonctionne comme avant.",
     "instrument": "Marché à suivre (Coinbase)",
-    "open": "Ouvrir 88 Trader",
-    "paletteOpen": "Ouvrir 88 Trader",
-    "paletteOpenDesc": "Ouvrir la fenêtre graphique 88 Trader"
+    "open": "Ouvrir ADA Trader",
+    "paletteOpen": "Ouvrir ADA Trader",
+    "paletteOpenDesc": "Ouvrir la fenêtre graphique ADA Trader"
   }
 }

@@ -1,5 +1,5 @@
 /**
- * Settings card for the optional 88 Trader mode (bottom of Settings › General).
+ * Settings card for the optional ADA Trader mode (bottom of Settings › General).
  * Off by default; while off, nothing else in ClickyX changes.
  */
 import { useState } from "react";

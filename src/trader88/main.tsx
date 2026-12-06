@@ -1,6 +1,6 @@
 /**
- * Entry point for the 88 Trader window (trader88.html), opened from ClickyX
- * when 88 Trader mode is on.
+ * Entry point for the ADA Trader window (trader88.html), opened from ClickyX
+ * when ADA Trader mode is on.
  */
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";

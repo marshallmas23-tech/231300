@@ -1,6 +1,6 @@
 /**
  * Trade tape: an in-memory, time-ordered, de-duplicated store of feed trades
- * plus the aggregations 88 Trader needs (candles, volume at price, evidence).
+ * plus the aggregations ADA Trader needs (candles, volume at price, evidence).
  */
 import type { Candle, PriceVolume, Trade } from "./types";
 

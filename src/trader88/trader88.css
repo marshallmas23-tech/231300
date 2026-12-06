@@ -1,4 +1,4 @@
-/* 88 Trader window — scoped with the t88- prefix so ClickyX styles are untouched. */
+/* ADA Trader window — scoped with the t88- prefix so ClickyX styles are untouched. */
 :root { color-scheme: dark; }
 html, body, #root { height: 100%; margin: 0; }
 body { background: #0b0f14; color: #e6edf3; font: 14px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }

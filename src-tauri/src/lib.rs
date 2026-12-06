@@ -143,7 +143,7 @@ pub(crate) fn register_hotkeys(app: &AppHandle) -> Result<(), String> {
                             );
                             if is_listening {
                                 // Surface the push-to-talk transcript the same way
-                                // always-on does, so listeners (e.g. 88 Trader) can
+                                // always-on does, so listeners (e.g. ADA Trader) can
                                 // use it. The main window only reacts to
                                 // "auto_transcript", so default behavior is unchanged.
                                 if let Ok(text) = pipe.stop_ptt_and_transcribe() {

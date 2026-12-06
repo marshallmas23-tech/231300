@@ -5,7 +5,7 @@ import { useTrader88Mode } from "./useTrader88Mode";
 import { clearPaletteRegistry, getPaletteItems } from "../components/paletteRegistry";
 import { TRADER88_STORAGE_KEY } from "./settings";
 
-const labels = { label: "Open 88 Trader", description: "Open the 88 Trader analysis window" };
+const labels = { label: "Open ADA Trader", description: "Open the ADA Trader analysis window" };
 
 beforeEach(() => {
   localStorage.clear();
@@ -30,7 +30,7 @@ describe("useTrader88Mode", () => {
     });
     expect(result.current.settings.enabled).toBe(true);
     expect(JSON.parse(localStorage.getItem(TRADER88_STORAGE_KEY)!).enabled).toBe(true);
-    expect(getPaletteItems().find((i) => i.id === "trader88-open")?.label).toBe("Open 88 Trader");
+    expect(getPaletteItems().find((i) => i.id === "trader88-open")?.label).toBe("Open ADA Trader");
 
     act(() => {
       result.current.update({ enabled: false });
@@ -38,7 +38,7 @@ describe("useTrader88Mode", () => {
     expect(getPaletteItems().some((i) => i.id === "trader88-open")).toBe(false);
   });
 
-  it("opens the 88 Trader window through the typed binding", async () => {
+  it("opens the ADA Trader window through the typed binding", async () => {
     const { result } = renderHook(() => useTrader88Mode(labels));
     await act(async () => {
       await result.current.openWindow();

@@ -1,7 +1,7 @@
 /**
- * 88 Trader — shared types.
+ * ADA Trader — shared types.
  *
- * 88 Trader is an ANALYSIS-ONLY optional mode. Nothing in this module (or any
+ * ADA Trader is an ANALYSIS-ONLY optional mode. Nothing in this module (or any
  * module under src/trader88/) places, modifies, or cancels orders.
  */
 

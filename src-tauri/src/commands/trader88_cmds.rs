@@ -1,8 +1,8 @@
-//! trader88_cmds: 88 Trader optional mode (analysis only).
+//! trader88_cmds: ADA Trader optional mode (analysis only).
 //!
-//! 88 Trader never places, modifies or cancels orders, and — unlike
+//! ADA Trader never places, modifies or cancels orders, and — unlike
 //! `chat_with_vision` — its analysis command NEVER executes guidance tags
-//! (`[POINT:…]` would click). The raw model reply is returned to the 88 Trader
+//! (`[POINT:…]` would click). The raw model reply is returned to the ADA Trader
 //! window, which parses its own JSON contract and draws highlights on its own
 //! chart.
 
@@ -11,7 +11,7 @@ use tauri::{AppHandle, Manager};
 use crate::ai;
 use crate::config;
 
-/// Window label of the 88 Trader window (also listed in capabilities/default.json).
+/// Window label of the ADA Trader window (also listed in capabilities/default.json).
 pub const TRADER88_WINDOW_LABEL: &str = "trader-88";
 
 /// Parse `data:<mime>;base64,<b64>` URLs (or bare base64 PNG) into image inputs.
@@ -42,7 +42,7 @@ fn parse_image_inputs(images: &[String]) -> Vec<ai::ImageInput> {
         .collect()
 }
 
-/// Analysis-only model call for 88 Trader. Returns the raw reply text.
+/// Analysis-only model call for ADA Trader. Returns the raw reply text.
 /// Guidance tags are deliberately NOT executed here.
 #[tauri::command]
 pub async fn trader88_analyze(
@@ -70,7 +70,7 @@ pub async fn trader88_analyze(
     response.map_err(|e| format!("{e}"))
 }
 
-/// Open (or focus) the separate 88 Trader window.
+/// Open (or focus) the separate ADA Trader window.
 #[tauri::command]
 pub fn open_trader88_window(app: AppHandle) -> Result<(), String> {
     use tauri::webview::WebviewWindowBuilder;
@@ -87,13 +87,13 @@ pub fn open_trader88_window(app: AppHandle) -> Result<(), String> {
         TRADER88_WINDOW_LABEL,
         WebviewUrl::App("trader88.html".into()),
     )
-    .title("88 Trader — ClickyX")
+    .title("ADA Trader — ClickyX")
     .inner_size(1180.0, 760.0)
     .min_inner_size(820.0, 560.0)
     .resizable(true)
     .build()
     .map(|_| ())
-    .map_err(|e| format!("Failed to open 88 Trader: {e}"))
+    .map_err(|e| format!("Failed to open ADA Trader: {e}"))
 }
 
 #[cfg(test)]

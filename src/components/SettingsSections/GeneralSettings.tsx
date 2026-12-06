@@ -78,7 +78,7 @@ function GeneralSettings() {
       <AppearanceSettings config={config} onConfigUpdate={syncConfigCache} />
       <OverlayPrefsSettings config={config} onConfigUpdate={syncConfigCache} />
       <CaptureSettings />
-      {/* Optional, off by default: the 88 Trader analysis mode. */}
+      {/* Optional, off by default: the ADA Trader analysis mode. */}
       <Trader88SettingsCard />
     </>
   );

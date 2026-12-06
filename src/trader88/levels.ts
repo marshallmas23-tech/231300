@@ -1,7 +1,7 @@
 /**
  * Candidate levels computed from the chart's own candles (+ feed volume when
  * available). These are passed to the assistant as measured candidates so its
- * "levels to watch" are anchored to real prices on the 88 Trader chart.
+ * "levels to watch" are anchored to real prices on the ADA Trader chart.
  */
 import type { Candle, Level, PriceVolume } from "./types";
 

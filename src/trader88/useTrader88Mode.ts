@@ -1,8 +1,8 @@
 /**
- * useTrader88Mode — main-window side of 88 Trader.
+ * useTrader88Mode — main-window side of ADA Trader.
  *
  * Reads the (local-first) mode settings, keeps them in sync across windows,
- * and — only while the mode is ON — registers the "Open 88 Trader" command
+ * and — only while the mode is ON — registers the "Open ADA Trader" command
  * palette entry. With the mode off this hook changes nothing in ClickyX.
  */
 import { useCallback, useEffect, useState } from "react";
@@ -52,9 +52,9 @@ export function useTrader88Mode(paletteLabels?: { label: string; description: st
         label,
         description: description ?? "",
         icon: "sparkle",
-        keywords: ["88", "trader", "chart", "market", "trading", "pressure"],
+        keywords: ["ada", "trader", "chart", "market", "trading", "buyers", "sellers"],
         action: () => void commands.openTrader88Window(),
-        category: "88 Trader",
+        category: "ADA Trader",
       },
     ]);
   }, [settings.enabled, label, description]);

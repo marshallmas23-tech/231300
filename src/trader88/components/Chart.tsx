@@ -1,5 +1,5 @@
 /**
- * 88 Trader interactive chart (canvas, no external chart library).
+ * ADA Trader interactive chart (canvas, no external chart library).
  *
  * - Candles with pan (drag) and zoom (wheel), crosshair + OHLC readout.
  * - Buyer/seller-initiated volume-at-price histogram on the right (feed data).

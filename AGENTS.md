@@ -81,7 +81,7 @@ python3 -c "import yaml; yaml.safe_load(open('.github/workflows/ci.yml'))"  # va
 | `ai/catalog.rs` | Dynamic model catalog |
 | `ai/jev.rs` | TypeSafe Jev decision provider — `JevClient` judge/rank, presets, band gates |
 | `jarvis/` | Co-pilot runtime: `blocklist` (pre-capture deny) / `extract` (title+JPEG) / `questions` (judge pack+rank, injection/money screens) / `kb` (`kb.enc`) / `fill` (fill-only paste) |
-| `commands/trader88_cmds.rs` | 88 Trader (optional, analysis-only): `trader88_analyze` (model call that NEVER executes guidance tags) + `open_trader88_window` (`trader-88` label) |
+| `commands/trader88_cmds.rs` | ADA Trader (optional, analysis-only): `trader88_analyze` (model call that NEVER executes guidance tags) + `open_trader88_window` (`trader-88` label) |
 | `commands/jarvis_cmds.rs` | `jarvis_extract/analyze/draft/rank/fill/copy/status/kb/wipe` (gated, fail-closed) |
 | `agent/session.rs` | Agent session lifecycle (create/run/stop/archive) |
 | `agent/skills.rs` | Skills loader |
@@ -154,7 +154,7 @@ python3 -c "import yaml; yaml.safe_load(open('.github/workflows/ci.yml'))"  # va
 | `components/UpdateBanner.tsx` | Auto-updater notification |
 | `components/AboutDialog.tsx` | Version + links dialog |
 | `components/ModelSelector.tsx` | react-query chat-cap model list (`get_chat_models` allowlist; Jev excluded); shows setup prompt when no API key |
-| `trader88/` | **88 Trader** optional analysis mode (off by default) — window entry `trader88.html` → `trader88/main.tsx`; Coinbase feed, pressure meter, levels, prompt/response contract, evidence/replay, synced speech; main-window `useTrader88Mode` + `Trader88SettingsCard`. See `docs/TRADER88.md` |
+| `trader88/` | **ADA Trader** optional analysis mode (off by default) — window entry `trader88.html` → `trader88/main.tsx`; Coinbase feed, pressure meter, levels, prompt/response contract, evidence/replay, synced speech; main-window `useTrader88Mode` + `Trader88SettingsCard`. See `docs/ADA_TRADER.md` |
 | `overlay/OverlayApp.tsx` | Glow, calibration, waveform (real amplitude), cursors, captions, dock, HIGHLIGHT/SHAPE, AlwaysListeningIndicator; pet sprite shown while AI active or always-listening (deprecated — see REVIEW_REPORT P1) |
 | `overlay/overlay.css` | Overlay-specific styles |
 | `styles/theme.css` | All panel styles, semantic color tokens, 6 accent variants |
@@ -187,8 +187,8 @@ python3 -c "import yaml; yaml.safe_load(open('.github/workflows/ci.yml'))"  # va
 | `e2e/chat.spec.ts` | Chat messages area, input focus |
 | `e2e/settings.spec.ts` | Settings tab navigation |
 | `e2e/jarvis.spec.ts` | Jarvis panel mocked (verdict + 3 drafts + fill/copy, settings cards) |
-| `src/trader88/*.test.ts` | 88 Trader core (adapter, tape, levels, prompt/response, evidence/replay, speech sync, tracker, settings) + recorded pressure cases + `useTrader88Mode` |
-| `e2e/trader88.spec.ts` | 88 Trader window flow (question → synced explanation/highlight → evidence/replay), meter regimes, mode on/off in ClickyX |
+| `src/trader88/*.test.ts` | ADA Trader core (adapter, tape, levels, prompt/response, evidence/replay, speech sync, tracker, settings) + recorded pressure cases + `useTrader88Mode` |
+| `e2e/trader88.spec.ts` | ADA Trader window flow (question → synced explanation/highlight → evidence/replay), meter regimes, mode on/off in ClickyX |
 | `e2e/visual.spec.ts` | `toHaveScreenshot()` for 4 tabs + palette + status bar |
 
 ---

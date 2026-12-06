@@ -305,7 +305,7 @@ describe("evidence + replay", () => {
 
   it("explains missing evidence (no feed, before feed start)", () => {
     expect(collectEvidence({ kind: "candle", time: cs[1].time }, { ...ctx, feedUsable: false }).note).toMatch(/came from your screen and the chart/);
-    expect(collectEvidence({ kind: "candle", time: cs[0].time }, ctx).note).toMatch(/before 88 Trader started watching trades/);
+    expect(collectEvidence({ kind: "candle", time: cs[0].time }, ctx).note).toMatch(/before ADA Trader started watching trades/);
   });
 
   it("replays a sequence with running totals and compressed gaps", () => {
@@ -345,7 +345,7 @@ describe("speech sync", () => {
 });
 
 describe("screen tracker", () => {
-  it("tracks the user's app only while 88 Trader is not focused, and falls back to screens", async () => {
+  it("tracks the user's app only while ADA Trader is not focused, and falls back to screens", async () => {
     let focused = false;
     let now = 0;
     let calls = 0;
