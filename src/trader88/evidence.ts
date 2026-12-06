@@ -55,18 +55,18 @@ export function collectEvidence(h: Highlight, ctx: EvidenceContext): Evidence {
     const c = ctx.candles.find((x) => x.time === h.time);
     pLow = c?.low ?? -Infinity;
     pHigh = c?.high ?? Infinity;
-    title = h.label || `Candle ${new Date(h.time).toLocaleTimeString()}`;
+    title = h.label || `Candle at ${new Date(h.time).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}`;
   } else if (h.kind === "level") {
     const band = bandFor(h.price, ctx.candles);
     pLow = h.price - band;
     pHigh = h.price + band;
-    title = h.label || `Level ${h.price}`;
+    title = h.label || `Price ${h.price}`;
   } else {
     pLow = h.low;
     pHigh = h.high;
     if (h.fromTime != null) from = h.fromTime;
     if (h.toTime != null) to = h.toTime + ctx.intervalMs;
-    title = h.label || `Zone ${h.low}–${h.high}`;
+    title = h.label || `Price area ${h.low}–${h.high}`;
   }
 
   const empty: Evidence = {
@@ -82,7 +82,7 @@ export function collectEvidence(h: Highlight, ctx: EvidenceContext): Evidence {
     note: null,
   };
   if (!ctx.feedUsable) {
-    return { ...empty, note: "No matched live feed — this highlight is backed by the screen and chart only." };
+    return { ...empty, note: "No live trades to show here. This part came from your screen and the chart." };
   }
   let trades = ctx.tape.between(from, to).filter((t) => t.price >= pLow && t.price <= pHigh);
   const max = ctx.maxTrades ?? 2000;
@@ -90,12 +90,12 @@ export function collectEvidence(h: Highlight, ctx: EvidenceContext): Evidence {
   if (trades.length === 0) {
     const note =
       ctx.feedSince == null
-        ? "The feed hasn't captured any trades yet."
+        ? "88 Trader hasn't received any trades yet."
         : to <= ctx.feedSince
-          ? "This area is older than the feed's capture (it started " +
+          ? "This happened before 88 Trader started watching trades (at " +
             new Date(ctx.feedSince).toLocaleTimeString() +
-            "), so no trades are on record for it."
-          : "No feed trades fell inside this area.";
+            "), so there are no trades to show."
+          : "No trades happened inside this area.";
     return { ...empty, note };
   }
   const { buy, sell } = sumBySide(trades);

@@ -1,7 +1,7 @@
 /* 88 Trader window — scoped with the t88- prefix so ClickyX styles are untouched. */
 :root { color-scheme: dark; }
 html, body, #root { height: 100%; margin: 0; }
-body { background: #0b0f14; color: #e6edf3; font: 13px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+body { background: #0b0f14; color: #e6edf3; font: 14px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
 button, select, input { font: inherit; color: inherit; }
 
 .t88-app { display: flex; flex-direction: column; height: 100%; }
@@ -61,7 +61,7 @@ button, select, input { font: inherit; color: inherit; }
 .t88-mic-thinking, .t88-mic-capturing { background: #30363d; cursor: progress; }
 .t88-mic-speaking { background: #8957e5; }
 .t88-ask form input { width: 100%; box-sizing: border-box; background: #0d1117; border: 1px solid #30363d; border-radius: 6px; padding: 6px 8px; }
-.t88-toggles { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 8px; font-size: 11px; color: #8b949e; }
+.t88-toggles { display: grid; grid-template-columns: 1fr; gap: 3px; font-size: 11px; color: #8b949e; }
 .t88-toggles label { display: flex; gap: 5px; align-items: center; white-space: nowrap; }
 .t88-toggles input { margin: 0; }
 
@@ -106,3 +106,9 @@ button, select, input { font: inherit; color: inherit; }
 .t88-ev-trades th { text-align: left; color: #6e7681; font-weight: 500; }
 .t88-ev-trades td { padding: 1px 4px; }
 .t88-response { margin-top: 6px; }
+
+.t88-glossary { font-size: 12px; color: #c9d1d9; border-top: 1px solid #21262d; padding-top: 6px; }
+.t88-glossary summary { cursor: pointer; color: #58a6ff; }
+.t88-glossary dl { margin: 6px 0 0; display: flex; flex-direction: column; gap: 6px; }
+.t88-glossary dt { font-weight: 600; }
+.t88-glossary dd { margin: 0; color: #8b949e; }

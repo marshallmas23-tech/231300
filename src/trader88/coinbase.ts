@@ -185,13 +185,13 @@ export class CoinbaseTradeFeed {
         this.cb.onActivity(Date.now());
       } else if (m.kind === "subscribed") {
         if (m.productIds.includes(this.productId)) this.cb.onState("live");
-        else this.cb.onState("error", `Coinbase did not subscribe ${this.productId}`);
+        else this.cb.onState("error", `Coinbase didn't send trades for ${this.productId}. Check the market name.`);
       } else if (m.kind === "error") {
         this.cb.onState("error", m.message);
       }
     };
     s.onerror = () => {
-      this.cb.onState("error", "Feed connection error");
+      this.cb.onState("error", "Couldn't connect to live trades. Trying again…");
     };
     s.onclose = () => {
       if (this.socket === s) this.socket = null;

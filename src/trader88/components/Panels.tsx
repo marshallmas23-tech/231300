@@ -4,28 +4,28 @@
  */
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { PressureReading } from "../pressure";
-import { fmtPrice, formatSize } from "../pressure";
+import { baseUnit, fmtMoney, fmtPrice, formatSize } from "../pressure";
 import type { Evidence } from "../evidence";
 import { replayFrame } from "../evidence";
 import type { Highlight, Segment, SegmentSection, SegmentSource, Trade } from "../types";
 import type { Turn } from "../useTrader88";
 
 export const SOURCE_LABEL: Record<SegmentSource, string> = {
-  screen: "Screen",
-  feed: "Feed",
-  interpretation: "Interpretation",
+  screen: "Seen on your chart",
+  feed: "Trade data",
+  interpretation: "Best guess",
 };
 export const SOURCE_HINT: Record<SegmentSource, string> = {
-  screen: "Observed on your trading app's screen",
-  feed: "Measured from the live trade feed",
-  interpretation: "The assistant's reading — one possibility, not a fact",
+  screen: "I saw this on your trading screen.",
+  feed: "Counted from real trades as they happen.",
+  interpretation: "My best guess. It could be wrong.",
 };
 const SECTION_LABEL: Record<SegmentSection, string> = {
-  context: "What's happening",
-  levels: "Levels to watch",
-  entries: "Potential entry scenarios",
-  invalidation: "What would invalidate them",
-  observations: "Practical observations",
+  context: "What's happening now",
+  levels: "Prices to watch",
+  entries: "Possible setups (ideas, not advice)",
+  invalidation: "Signs the idea is wrong",
+  observations: "Tips",
 };
 
 export function SourceBadge({ source }: { source: SegmentSource }) {
@@ -40,10 +40,10 @@ export function SourceBadge({ source }: { source: SegmentSource }) {
 
 const STATUS_LABEL: Record<PressureReading["status"], string> = {
   ok: "Live",
-  unavailable: "Unavailable",
-  mismatch: "Feed doesn't match chart",
-  stale: "Stale",
-  low_activity: "Low activity",
+  unavailable: "Not available",
+  mismatch: "Doesn't match your chart",
+  stale: "Delayed",
+  low_activity: "Too quiet to tell",
 };
 
 export function PressureMeter({
@@ -69,24 +69,29 @@ export function PressureMeter({
       data-testid="t88-meter"
       data-status={reading.status}
       data-bias={reading.bias ?? ""}
-      title="Click to inspect the volume breakdown and replay the price response"
+      title="Click to see the trades behind this and play back how the price moved"
     >
       <div className="t88-meter-head">
-        <span className="t88-meter-title">Recent trade activity · last {secs}s</span>
+        <span className="t88-meter-title">Buyers vs. sellers · last {secs} seconds</span>
         <span className={`t88-chip t88-chip-${reading.status}`}>{STATUS_LABEL[reading.status]}</span>
-        {shiftRecent && ok && <span className="t88-chip t88-chip-shift">Shift</span>}
+        {shiftRecent && ok && <span className="t88-chip t88-chip-shift">Just changed</span>}
       </div>
-      <div className={`t88-meter-bar ${ok ? "" : "t88-meter-bar-off"}`} aria-label={`Buyer-initiated ${pct}%`}>
+      <div className={`t88-meter-bar ${ok ? "" : "t88-meter-bar-off"}`} aria-label={`Buyers ${pct}%, sellers ${100 - pct}%`}>
         <div className="t88-meter-buy" style={{ width: `${ok ? pct : 50}%` }} />
         <div className="t88-meter-sell" style={{ width: `${ok ? 100 - pct : 50}%` }} />
       </div>
       {reading.status === "ok" || reading.status === "low_activity" ? (
         <div className="t88-meter-nums">
-          <span className="t88-buy">Buy-initiated {formatSize(reading.buyVolume)}</span>
-          <span className="t88-sell">Sell-initiated {formatSize(reading.sellVolume)}</span>
+          <span className="t88-buy">
+            Buyers {pct}% · {formatSize(reading.buyVolume)} {baseUnit(symbol)}
+          </span>
+          <span className="t88-sell">
+            Sellers {100 - pct}% · {formatSize(reading.sellVolume)} {baseUnit(symbol)}
+          </span>
           <span className={chg == null ? "" : chg > 0 ? "t88-buy" : chg < 0 ? "t88-sell" : ""}>
-            Price {chg == null ? "—" : `${chg >= 0 ? "+" : "−"}${fmtPrice(Math.abs(chg))}`}
-            {reading.priceChangeBps != null && ` (${reading.priceChangeBps >= 0 ? "+" : ""}${reading.priceChangeBps.toFixed(1)} bps)`}
+            {chg == null || chg === 0
+              ? "Price didn't change"
+              : `Price ${chg > 0 ? "up" : "down"} ${fmtMoney(Math.abs(chg), symbol)}`}
           </span>
           <span className="t88-dim">{reading.tradeCount} trades</span>
         </div>
@@ -98,7 +103,7 @@ export function PressureMeter({
         </div>
       )}
       <div className="t88-meter-foot">
-        <SourceBadge source="feed" /> Coinbase {symbol} trades · measured, not predicted
+        <SourceBadge source="feed" /> From real Coinbase {symbol} trades. It shows what just happened, not what will happen next.
       </div>
     </button>
   );
@@ -121,10 +126,11 @@ export function Explanation({
     return (
       <div className="t88-empty">
         <p>
-          Ask by voice — <em>"What's happening on this chart?"</em> — or type a question. 88 Trader reads your trading app's
-          screen, explains the market out loud, and highlights each candle, level or zone on this chart as it talks.
+          Ask a question out loud, like <em>"What's happening on this chart?"</em> You can also type it. 88 Trader looks at
+          your trading screen, explains it in plain words, and marks each spot on this chart as it talks.
         </p>
         <Legend />
+        <Glossary />
       </div>
     );
   }
@@ -141,6 +147,7 @@ export function Explanation({
         </details>
       )}
       <Legend />
+      <Glossary />
     </div>
   );
 }
@@ -170,20 +177,22 @@ function TurnView({
       <div className="t88-q">
         <span>“{turn.question}”</span>
         {turn.segments.length > 0 && (
-          <button className="t88-link" onClick={() => onReplay(turn.segments)} title="Speak this answer again">
-            ↻ Replay explanation
+          <button className="t88-link" onClick={() => onReplay(turn.segments)} title="Hear this answer again">
+            ↻ Hear it again
           </button>
         )}
       </div>
       <div className="t88-turn-meta">
-        {turn.screenSource === "tracked"
-          ? "Read from your trading app (tracked screen)"
-          : turn.screenSource === "screens"
-            ? "Read from a full-screen capture"
-            : "No screenshot — chart data only"}
-        {turn.fallback && turn.segments.length > 0 && " · unstructured reply, shown as interpretation"}
+        {turn.local
+          ? "Based on live trades only."
+          : turn.screenSource === "tracked"
+            ? "I looked at your trading app."
+            : turn.screenSource === "screens"
+              ? "I looked at your whole screen."
+              : "I couldn't see your screen, so I used the chart only."}
+        {turn.fallback && turn.segments.length > 0 && " The answer came back in an odd format, so it's all marked as a best guess."}
       </div>
-      {turn.error && <div className="t88-error">Couldn't get an explanation: {turn.error}</div>}
+      {turn.error && <div className="t88-error">Sorry, I couldn't get an answer. ({turn.error})</div>}
       {groups.map((g, gi) => (
         <div key={gi} className="t88-section">
           <h4>{SECTION_LABEL[g.section]}</h4>
@@ -201,9 +210,9 @@ function TurnView({
               <SourceBadge source={s.source} />
               <span className="t88-seg-text">{s.text}</span>
               {s.downgraded && (
-                <span className="t88-dim" title="The model cited the feed, but no matched live feed backed it">
+                <span className="t88-dim" title="This claim couldn't be checked against live trades or your screen">
                   {" "}
-                  (not feed-verified)
+                  (couldn't be checked)
                 </span>
               )}
               {s.highlight && <span className="t88-seg-pin">{hlLabel(s.highlight)} ▸</span>}
@@ -218,7 +227,35 @@ function TurnView({
 function hlLabel(h: Highlight): string {
   if (h.kind === "candle") return "candle";
   if (h.kind === "level") return fmtPrice(h.price);
-  return "zone";
+  return "area";
+}
+
+/** Plain definitions for the few trading words the app can't avoid. */
+const GLOSSARY: [string, string][] = [
+  ["Candle", "One bar on the chart. It shows where the price started, ended, and how high and low it went in that time."],
+  ["Green / red candle", "Green means the price ended higher than it started. Red means it ended lower."],
+  ["Price floor (support)", "A price where buyers stepped in before and stopped a drop."],
+  ["Price ceiling (resistance)", "A price where sellers stepped in before and stopped a rise."],
+  ["Buyers pushed", "Someone wanted to buy right away, so they paid the asking price. This tends to push the price up."],
+  ["Sellers pushed", "Someone wanted to sell right away, so they took the best offer. This tends to push the price down."],
+  ["Absorption", "Lots of pushing on one side, but the price barely moves. Someone on the other side may be quietly taking it all."],
+  ["Setup", "A possible trade idea and the price that would prove it wrong. It's not advice to buy or sell."],
+];
+
+export function Glossary() {
+  return (
+    <details className="t88-glossary" data-testid="t88-glossary">
+      <summary>New to this? What the words mean</summary>
+      <dl>
+        {GLOSSARY.map(([term, def]) => (
+          <div key={term}>
+            <dt>{term}</dt>
+            <dd>{def}</dd>
+          </div>
+        ))}
+      </dl>
+    </details>
+  );
 }
 
 export function Legend() {
@@ -285,10 +322,10 @@ export function EvidenceDrawer({
   const maxRow = Math.max(...evidence.byPrice.map((r) => r.buy + r.sell), 1e-12);
 
   return (
-    <div className="t88-evidence" data-testid="t88-evidence" role="dialog" aria-label="Supporting trades">
+    <div className="t88-evidence" data-testid="t88-evidence" role="dialog" aria-label="Trades behind this">
       <div className="t88-ev-head">
         <strong>{evidence.title}</strong>
-        <button className="t88-x" onClick={onClose} aria-label="Close evidence">
+        <button className="t88-x" onClick={onClose} aria-label="Close">
           ×
         </button>
       </div>
@@ -305,31 +342,31 @@ export function EvidenceDrawer({
       ) : (
         <>
           <div className="t88-ev-totals">
-            <span className="t88-buy">Buyer-initiated {formatSize(evidence.buyVolume)}</span>
-            <span className="t88-sell">Seller-initiated {formatSize(evidence.sellVolume)}</span>
-            <span>{buyPct}% buys</span>
+            <span className="t88-buy">Buyers pushed {formatSize(evidence.buyVolume)}</span>
+            <span className="t88-sell">Sellers pushed {formatSize(evidence.sellVolume)}</span>
+            <span>{buyPct}% buyers</span>
             <span className="t88-dim">{trades.length} trades</span>
           </div>
           <PriceResponse trades={trades} upTo={frame?.index ?? trades.length - 1} />
           <div className="t88-replay">
             <button onClick={() => setPlaying((p) => !p)} data-testid="t88-replay-btn">
-              {playing ? "Pause" : frame?.done ? "Replay again" : "▶ Replay sequence"}
+              {playing ? "Pause" : frame?.done ? "Play again" : "▶ Play it back"}
             </button>
-            <select value={speed} onChange={(e) => setSpeed(Number(e.target.value))} aria-label="Replay speed">
-              <option value={1}>1×</option>
-              <option value={4}>4×</option>
-              <option value={16}>16×</option>
+            <select value={speed} onChange={(e) => setSpeed(Number(e.target.value))} aria-label="Playback speed">
+              <option value={1}>Real speed</option>
+              <option value={4}>4× faster</option>
+              <option value={16}>16× faster</option>
             </select>
             {frame && (
               <span className="t88-dim" data-testid="t88-replay-progress">
-                {frame.index + 1}/{trades.length} · buy {formatSize(frame.buy)} / sell {formatSize(frame.sell)}
+                Trade {frame.index + 1} of {trades.length} · buyers {formatSize(frame.buy)} / sellers {formatSize(frame.sell)}
                 {frame.price != null && ` · ${fmtPrice(frame.price)}`}
               </span>
             )}
           </div>
           <div className="t88-ev-cols">
             <div className="t88-ev-vap">
-              <div className="t88-ev-label">Volume at price</div>
+              <div className="t88-ev-label">How much traded at each price</div>
               {[...evidence.byPrice].reverse().map((r) => (
                 <div key={r.price} className="t88-vap-row">
                   <span className="t88-vap-p">{fmtPrice(r.price)}</span>
@@ -342,21 +379,21 @@ export function EvidenceDrawer({
             </div>
             <div className="t88-ev-trades">
               <div className="t88-ev-label">
-                Trades {shown.length > rows.length && `(latest ${rows.length} of ${shown.length})`}
+                Each trade {shown.length > rows.length && `(newest ${rows.length} of ${shown.length})`}
               </div>
               <table>
                 <thead>
                   <tr>
                     <th>Time</th>
-                    <th>Aggressor</th>
+                    <th>Who pushed</th>
                     <th>Price</th>
-                    <th>Size</th>
+                    <th>Amount</th>
                   </tr>
                 </thead>
                 <tbody>
                   {rows.map((t) => (
                     <tr key={t.id} className={t.side === "buy" ? "t88-buy" : "t88-sell"}>
-                      <td>{new Date(t.time).toLocaleTimeString([], { hour12: false })}.{String(t.time % 1000).padStart(3, "0")}</td>
+                      <td>{new Date(t.time).toLocaleTimeString([], { hour: "numeric", minute: "2-digit", second: "2-digit" })}</td>
                       <td>{t.side === "buy" ? "Buyer" : "Seller"}</td>
                       <td>{fmtPrice(t.price)}</td>
                       <td>{formatSize(t.size)}</td>
@@ -394,9 +431,9 @@ function PriceResponse({ trades, upTo }: { trades: readonly Trade[]; upTo: numbe
   return (
     <div className="t88-response">
       <div className="t88-ev-label">
-        Price response {fmtPrice(trades[0].price)} → {fmtPrice(trades[trades.length - 1].price)}
+        How the price moved: {fmtPrice(trades[0].price)} → {fmtPrice(trades[trades.length - 1].price)}
       </div>
-      <svg viewBox={`0 0 ${W} ${H}`} width="100%" height={H} aria-label="Price response over the sequence">
+      <svg viewBox={`0 0 ${W} ${H}`} width="100%" height={H} aria-label="How the price moved during these trades">
         <polyline points={pts.join(" ")} fill="none" stroke="#8b949e" strokeWidth="1.2" />
         {upTo < trades.length - 1 && <line x1={x(cur.time)} x2={x(cur.time)} y1={0} y2={H} stroke="#58a6ff" strokeDasharray="3 2" />}
         <circle cx={x(cur.time)} cy={y(cur.price)} r={3.5} fill={cur.side === "buy" ? "#26a69a" : "#ef5350"} />

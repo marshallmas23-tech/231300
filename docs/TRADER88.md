@@ -16,9 +16,18 @@ Nothing to do. The mode is off by default. The only visible addition is an **88 
    - **Typed:** use the text box under the button.
 5. 88 Trader captures the trading app you were last focused on (through ClickyX's auto-capture tracking), explains it out loud section by section, and highlights each candle, level or zone on its own chart as it speaks.
 6. Click any highlight, candle or explanation line to see the supporting trades. Press **▶ Replay sequence** to step through them.
-7. Click the **pressure meter** to see the last 30 s breakdown, highlight that window on the chart, and replay the price response.
+7. Click the **buyers vs. sellers meter** (the pressure meter) to see the last 30 s breakdown, highlight that window on the chart, and replay the price response.
 
 Browser preview (no desktop app): `npm run dev`, then open `http://localhost:1420/trader88.html`. It uses simulated data in Coinbase's real message format and a mocked AI reply. The window is labelled "Browser preview — simulated data".
+
+## Plain language
+All 88 Trader text is written for an average American adult, at about a 6th–8th grade reading level or easier.
+- **Labels:** "Buyers vs. sellers", "Buyers pushed / Sellers pushed", "Price floor / Price ceiling", "Signs the idea is wrong", "Live trades: On / Delayed".
+- **Source badges:** **Seen on your chart** (screen), **Trade data** (feed), **Best guess** (interpretation).
+- **AI answers:** the prompt asks for short sentences and everyday words. Any trading word that can't be avoided gets a short explanation.
+- **Glossary:** a "New to this? What the words mean" guide defines the few terms that remain (candle, support, resistance, absorption, setup).
+- **Measured level:** Flesch-Kincaid grade ≈ 3 across the window text, generated messages and settings card (it was ≈ 7–9 before). A scan of everything visible finds no jargon.
+- **Guard tests:** `pressure.test.ts` checks that meter messages contain no jargon and keep sentences at 25 words or fewer.
 
 ## What each milestone does
 

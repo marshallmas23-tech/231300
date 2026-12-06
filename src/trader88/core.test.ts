@@ -304,8 +304,8 @@ describe("evidence + replay", () => {
   });
 
   it("explains missing evidence (no feed, before feed start)", () => {
-    expect(collectEvidence({ kind: "candle", time: cs[1].time }, { ...ctx, feedUsable: false }).note).toMatch(/screen and chart only/);
-    expect(collectEvidence({ kind: "candle", time: cs[0].time }, ctx).note).toMatch(/older than the feed/);
+    expect(collectEvidence({ kind: "candle", time: cs[1].time }, { ...ctx, feedUsable: false }).note).toMatch(/came from your screen and the chart/);
+    expect(collectEvidence({ kind: "candle", time: cs[0].time }, ctx).note).toMatch(/before 88 Trader started watching trades/);
   });
 
   it("replays a sequence with running totals and compressed gaps", () => {
@@ -401,6 +401,7 @@ describe("local pressure explanation", () => {
     const segs = explainPressure(r, "BTC-USD", cs, MIN, true);
     expect(segs.map((s) => s.source)).toEqual(["feed", "feed", "interpretation"]);
     expect(segs[1].highlight?.kind).toBe("zone");
-    expect(segs[2].text).toMatch(/One possible interpretation/);
+    expect(segs[2].text).toMatch(/One possible reason/);
+    expect(segs[0].text).toBe("Buyers have taken over the last 30 seconds.");
   });
 });

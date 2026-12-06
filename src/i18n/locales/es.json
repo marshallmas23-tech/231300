@@ -670,11 +670,11 @@
   },
   "t88": {
     "title": "88 Trader (opcional)",
-    "enable": "Activar el modo 88 Trader",
-    "hint": "Compañero de trading solo de análisis: una segunda ventana de gráfico que explica por voz lo que muestra tu app de trading, resalta velas, niveles y zonas mientras habla y mide la actividad reciente de compras y ventas agresoras del feed público de Coinbase. Nunca coloca órdenes. Desactivado por defecto: ClickyX funciona igual mientras esté apagado.",
-    "instrument": "Instrumento (Coinbase)",
-    "open": "Abrir ventana de 88 Trader",
+    "enable": "Activar 88 Trader",
+    "hint": "88 Trader abre una segunda ventana con un gráfico. Mira tu app de trading, explica lo que pasa con palabras sencillas y marca cada punto en su gráfico mientras habla. También muestra si ahora empujan más los compradores o los vendedores, con operaciones reales de Coinbase. Solo explica. Nunca compra ni vende. Está apagado hasta que lo actives, y ClickyX funciona igual mientras esté apagado.",
+    "instrument": "Mercado a seguir (de Coinbase)",
+    "open": "Abrir 88 Trader",
     "paletteOpen": "Abrir 88 Trader",
-    "paletteOpenDesc": "Abrir la ventana de análisis de 88 Trader"
+    "paletteOpenDesc": "Abrir la ventana de gráfico de 88 Trader"
   }
 }

@@ -12,19 +12,19 @@ import type { Highlight } from "./types";
 
 const PRODUCTS = ["BTC-USD", "ETH-USD", "SOL-USD", "XRP-USD", "DOGE-USD", "LTC-USD", "AVAX-USD", "LINK-USD"];
 const GRANULARITIES: [number, string][] = [
-  [60, "1m"],
-  [300, "5m"],
-  [900, "15m"],
-  [3600, "1h"],
+  [60, "1-minute candles"],
+  [300, "5-minute candles"],
+  [900, "15-minute candles"],
+  [3600, "1-hour candles"],
 ];
 
 const ASK_LABEL: Record<AskState, string> = {
-  idle: "Hold to ask",
-  listening: "Listening… release to send",
-  capturing: "Reading your screen…",
-  thinking: "Analyzing…",
-  speaking: "Speaking — click to stop",
-  error: "Hold to ask",
+  idle: "Hold to ask a question",
+  listening: "Listening… let go when you're done",
+  capturing: "Looking at your screen…",
+  thinking: "Thinking…",
+  speaking: "Talking — click to stop",
+  error: "Hold to ask a question",
 };
 
 export default function TraderApp() {
@@ -38,12 +38,12 @@ export default function TraderApp() {
     [current],
   );
   const feedLabel: Record<string, string> = {
-    live: "Live",
-    stale: "Stale",
-    connecting: "Connecting",
+    live: "On",
+    stale: "Delayed",
+    connecting: "Connecting…",
     off: "Off",
-    unsupported: "Unsupported",
-    error: "Error",
+    unsupported: "Not available",
+    error: "Problem — retrying",
   };
   const trackedAgo = e.trackedAt ? Math.round((e.now - e.trackedAt) / 1000) : null;
   const busy = e.askState === "capturing" || e.askState === "thinking";
@@ -53,18 +53,18 @@ export default function TraderApp() {
       <header className="t88-top">
         <div className="t88-brand">
           <span className="t88-logo">88</span> Trader
-          <span className="t88-analysis" title="88 Trader explains markets. It cannot place, change or cancel orders.">
-            Analysis only · no orders
+          <span className="t88-analysis" title="88 Trader only explains what's happening. It can't buy, sell, or touch your account.">
+            Explains only · never buys or sells
           </span>
-          {DEMO_MODE && <span className="t88-demo">Browser preview — simulated data</span>}
+          {DEMO_MODE && <span className="t88-demo">Practice mode — fake data</span>}
         </div>
         <div className="t88-controls">
           <label>
-            Coinbase
+            Market (Coinbase)
             <select
               value={e.settings.productId}
               onChange={(ev) => e.updateSettings({ productId: ev.target.value })}
-              aria-label="Instrument"
+              aria-label="Market"
             >
               {[...new Set([e.settings.productId, ...PRODUCTS])].map((p) => (
                 <option key={p} value={p}>
@@ -86,17 +86,21 @@ export default function TraderApp() {
           </select>
           <span
             className={`t88-pill t88-pill-${e.feedStatus}`}
-            title={e.feedDetail || `Coinbase trade feed: ${e.feedStatus}`}
+            title={e.feedDetail || "Live trades from Coinbase"}
             data-testid="t88-feed-status"
           >
-            Feed: {feedLabel[e.feedStatus] ?? e.feedStatus}
+            Live trades: {feedLabel[e.feedStatus] ?? e.feedStatus}
           </span>
           <span className={`t88-pill t88-match-${e.match.state}`} title={e.match.reason} data-testid="t88-match">
-            Chart match: {e.match.state}
+            {e.match.state === "matched"
+              ? "✓ Matches your chart"
+              : e.match.state === "mismatch"
+                ? "✗ Doesn't match your chart"
+                : "? Not sure it matches your chart"}
           </span>
           {!DEMO_MODE && (
-            <span className="t88-pill" title="Screenshot of your trading app used when you ask">
-              Screen: {trackedAgo == null ? "waiting" : `tracked ${trackedAgo}s ago`}
+            <span className="t88-pill" title="88 Trader looks at your trading app when you ask a question">
+              {trackedAgo == null ? "Hasn't seen your screen yet" : `Saw your screen ${trackedAgo} seconds ago`}
             </span>
           )}
         </div>
@@ -104,7 +108,7 @@ export default function TraderApp() {
 
       {e.match.state === "mismatch" && (
         <div className="t88-banner" data-testid="t88-mismatch">
-          {e.match.reason} Feed measurements are hidden from explanations; screen-based explanations still work.
+          {e.match.reason} So I'll leave trade numbers out of my answers. I can still explain what's on your screen.
           {suggestProduct(e.screenInstrument?.symbol) && suggestProduct(e.screenInstrument?.symbol) !== e.settings.productId && (
             <button onClick={() => e.updateSettings({ productId: suggestProduct(e.screenInstrument?.symbol)! })}>
               Switch 88 Trader to {suggestProduct(e.screenInstrument?.symbol)}
@@ -116,9 +120,9 @@ export default function TraderApp() {
       <main className="t88-main">
         <section className="t88-chart-col">
           {e.candlesError ? (
-            <div className="t88-error">Couldn't load candles: {e.candlesError}</div>
+            <div className="t88-error">Sorry, the chart didn't load. Check your internet connection. ({e.candlesError})</div>
           ) : e.candlesLoading ? (
-            <div className="t88-empty">Loading chart…</div>
+            <div className="t88-empty">Loading the chart…</div>
           ) : (
             <Chart
               candles={e.candles}
@@ -132,9 +136,9 @@ export default function TraderApp() {
             />
           )}
           <div className="t88-chart-foot">
-            Drag to pan · wheel to zoom · double-click to reset · click any highlight or candle to inspect its trades ·
-            right-hand bars = <span className="t88-buy">buyer</span>/<span className="t88-sell">seller</span>-initiated volume
-            {e.feedSince && ` since ${new Date(e.feedSince).toLocaleTimeString()}`}
+            Drag to move · scroll to zoom · double-click to reset · click a candle or yellow box to see its trades · bars on
+            the right: <span className="t88-buy">green = buyers pushed</span>, <span className="t88-sell">red = sellers pushed</span>
+            {e.feedSince && ` (since ${new Date(e.feedSince).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })})`}
           </div>
           {e.evidence && (
             <EvidenceDrawer evidence={e.evidence} onClose={() => { e.closeEvidence(); setReplay(null); }} onReplayFrame={setReplay} />
@@ -174,7 +178,7 @@ export default function TraderApp() {
               <input
                 value={text}
                 onChange={(ev) => setText(ev.target.value)}
-                placeholder="…or type: What's happening? Where are the levels?"
+                placeholder="Or type a question, like: What's going on right now?"
                 aria-label="Ask 88 Trader"
                 data-testid="t88-input"
               />
@@ -182,19 +186,19 @@ export default function TraderApp() {
             <div className="t88-toggles">
               <label>
                 <input type="checkbox" checked={e.settings.answerVoice} onChange={(ev) => e.updateSettings({ answerVoice: ev.target.checked })} />
-                Answer ClickyX voice
+                Answer when I talk to ClickyX
               </label>
               <label>
                 <input type="checkbox" checked={e.settings.desktopCaptions} onChange={(ev) => e.updateSettings({ desktopCaptions: ev.target.checked })} />
-                Desktop captions
+                Show words on my screen
               </label>
               <label>
                 <input type="checkbox" checked={e.settings.announceShifts} onChange={(ev) => e.updateSettings({ announceShifts: ev.target.checked })} />
-                Announce pressure shifts
+                Tell me when buyers or sellers take over
               </label>
               <label>
                 <input type="checkbox" checked={e.settings.feedEnabled} onChange={(ev) => e.updateSettings({ feedEnabled: ev.target.checked })} />
-                Live trade feed
+                Use live trades
               </label>
             </div>
           </div>

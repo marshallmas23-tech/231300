@@ -86,10 +86,12 @@ STRICT RULES
 - Label every segment's source honestly:
   • "screen" = something visibly shown in the user's trading app screenshot${p.hasScreenshot ? "" : ' (NO screenshot this time — do not use "screen")'}.
   • "feed" = a number taken from the FEED MEASUREMENTS block below, quoted accurately.
-  • "interpretation" = your reading; phrase it as a possibility ("one possible reading is…"), never as certainty.
-- When explaining aggressive buying with flat price, present both measurements and say seller absorption is ONE possible interpretation.
+  • "interpretation" = your reading; phrase it as a possibility ("one possible reason is…"), never as certainty.
+- When buyers are pushing hard but the price is flat, give both numbers and say sellers quietly absorbing the buying is ONE possible reason, not the only one.
 - Use highlights generously so the chart follows your voice: candle times must be a t value from CANDLES; prices must be on the chart's scale.
-- Each segment's text: 1–2 short spoken sentences, under 35 words, no markdown, no bracket tags like [POINT].
+- PLAIN LANGUAGE: write for an average American adult at a 6th–8th grade reading level. Use short sentences (about 15 words or fewer) and everyday words. Say "buyers pushed the price up" instead of "aggressive buy-side flow". Avoid jargon such as liquidity, bps, VWAP, confluence, order flow, invalidation, absorption, delta or R:R. If a trading word is truly needed (support, resistance, candle, breakout, absorption), explain it in a few simple words the first time, e.g. "support, a price where buyers stepped in before". Write prices like "$97,250". Say "a possible setup" or "one idea", never "you should".
+- Each segment's text: 1–2 short spoken sentences, under 30 words, no markdown, no bracket tags like [POINT].
+- Highlight labels: 1–3 plain words, e.g. "Price floor", "Price ceiling", "Big drop", "Now".
 - 6–12 segments. Report the exchange/symbol/timeframe you can read on the user's screen in "screen_instrument" (null if unreadable).
 - Reply with ONLY a JSON object matching this schema, nothing else:
 ${RESPONSE_SCHEMA}

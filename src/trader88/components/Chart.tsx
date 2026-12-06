@@ -377,20 +377,21 @@ export function Chart(props: ChartProps) {
       />
       {hoverCandle && (
         <div className="t88-ohlc">
-          {new Date(hoverCandle.time).toLocaleTimeString()} O {fmtPrice(hoverCandle.open)} H {fmtPrice(hoverCandle.high)} L{" "}
-          {fmtPrice(hoverCandle.low)} C {fmtPrice(hoverCandle.close)}
+          {new Date(hoverCandle.time).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })} · start{" "}
+          {fmtPrice(hoverCandle.open)} · high {fmtPrice(hoverCandle.high)} · low {fmtPrice(hoverCandle.low)} · end{" "}
+          {fmtPrice(hoverCandle.close)}
           {hoverCandle.buyVolume + hoverCandle.sellVolume > 0 && (
             <>
               {" "}
-              · <span className="t88-buy">buy {hoverCandle.buyVolume.toFixed(3)}</span> /{" "}
-              <span className="t88-sell">sell {hoverCandle.sellVolume.toFixed(3)}</span>
+              · <span className="t88-buy">buyers {hoverCandle.buyVolume.toFixed(3)}</span> /{" "}
+              <span className="t88-sell">sellers {hoverCandle.sellVolume.toFixed(3)}</span>
             </>
           )}
         </div>
       )}
       {offset > 0 && (
         <button className="t88-live-btn" onClick={() => setOffset(0)}>
-          Back to live ▸
+          Jump to now ▸
         </button>
       )}
     </div>

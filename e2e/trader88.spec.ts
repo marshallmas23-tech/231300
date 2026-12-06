@@ -20,7 +20,7 @@ async function chartPoint(page: Page, pos: { x: number; y: number }) {
 test.describe("88 Trader window", () => {
   test.beforeEach(async ({ page }) => {
     await page.goto("/trader88.html");
-    await expect(page.getByTestId("t88-feed-status")).toContainText("Live", { timeout: 20_000 });
+    await expect(page.getByTestId("t88-feed-status")).toContainText("Live trades: On", { timeout: 20_000 });
   });
 
   test("voice question → synchronized explanation, chart highlight and clickable evidence", async ({ page }) => {
@@ -51,6 +51,11 @@ test.describe("88 Trader window", () => {
     }
     expect(seen.size).toBeGreaterThanOrEqual(3);
 
+    // Plain-word labels and the "what the words mean" guide are on screen.
+    await expect(page.locator(".t88-badge").first()).toHaveText(/Seen on your chart|Trade data|Best guess/);
+    await page.getByTestId("t88-glossary").locator("summary").click();
+    await expect(page.getByTestId("t88-glossary")).toContainText("Price floor (support)");
+
     // Clicking a highlighted segment opens its evidence.
     await page.locator(".t88-seg-hl").first().click();
     await expect(page.getByTestId("t88-evidence")).toBeVisible();
@@ -64,10 +69,10 @@ test.describe("88 Trader window", () => {
     await page.mouse.click(p.x, p.y);
     const ev = page.getByTestId("t88-evidence");
     await expect(ev).toBeVisible();
-    await expect(ev).toContainText("Buyer-initiated");
+    await expect(ev).toContainText("Buyers pushed");
     await ev.getByTestId("t88-replay-btn").click();
     await expect(ev.getByTestId("t88-replay-progress")).toBeVisible();
-    await expect(ev.getByTestId("t88-replay-btn")).toHaveText(/Replay again/, { timeout: 30_000 });
+    await expect(ev.getByTestId("t88-replay-btn")).toHaveText(/Play again/, { timeout: 30_000 });
   });
 
   test("pressure meter: buyer-heavy, seller-heavy, balanced, absorption, low-activity and stale", async ({ page }) => {
@@ -81,8 +86,8 @@ test.describe("88 Trader window", () => {
     await expect(meter).toHaveAttribute("data-bias", "sellers", { timeout: 40_000 });
 
     await regime(page, "absorption");
-    await expect(meter).toContainText("One possible interpretation is seller absorption", { timeout: 40_000 });
-    await expect(meter).toContainText("Buy-initiated");
+    await expect(meter).toContainText("One possible reason: sellers were quietly selling", { timeout: 40_000 });
+    await expect(meter).toContainText("Buyers");
     await expect(meter).toContainText("Price");
 
     await regime(page, "balanced");
@@ -90,7 +95,7 @@ test.describe("88 Trader window", () => {
 
     // Inspecting the meter shows the breakdown and highlights the window on the chart.
     await meter.click();
-    await expect(page.getByTestId("t88-evidence")).toContainText("Recent trade activity");
+    await expect(page.getByTestId("t88-evidence")).toContainText("Buyers vs. sellers");
     await expect(page.getByTestId("t88-active-highlight")).toHaveText(/^z:/);
 
     await regime(page, "quiet");
@@ -98,7 +103,7 @@ test.describe("88 Trader window", () => {
 
     await regime(page, "stale");
     await expect(meter).toHaveAttribute("data-status", "stale", { timeout: 20_000 });
-    await expect(page.getByTestId("t88-feed-status")).toContainText("Stale");
+    await expect(page.getByTestId("t88-feed-status")).toContainText("Delayed");
 
     // Screen-based explanations still work with a stale feed — and never cite the feed.
     await page.getByTestId("t88-input").fill("What should I watch?");
@@ -128,10 +133,10 @@ test.describe("88 Trader mode in ClickyX", () => {
     await card.scrollIntoViewIfNeeded();
     const toggle = card.getByRole("checkbox");
     await expect(toggle).not.toBeChecked();
-    await expect(card.getByRole("button", { name: "Open 88 Trader window" })).toHaveCount(0);
+    await expect(card.getByRole("button", { name: "Open 88 Trader", exact: true })).toHaveCount(0);
 
     await toggle.check();
-    await expect(card.getByRole("button", { name: "Open 88 Trader window" })).toBeVisible();
+    await expect(card.getByRole("button", { name: "Open 88 Trader", exact: true })).toBeVisible();
     await page.keyboard.press("Control+k");
     await page.locator(".palette-box input").fill("88 trader");
     await expect(page.locator(".palette-box")).toContainText("Open 88 Trader");

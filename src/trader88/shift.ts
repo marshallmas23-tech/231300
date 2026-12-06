@@ -17,7 +17,7 @@ export function pressureHighlight(r: PressureReading, candles: readonly Candle[]
     high: r.priceHigh + pad,
     fromTime: snap(r.windowStart),
     toTime: snap(r.windowEnd),
-    label: "Last 30s activity",
+    label: "Last 30 seconds",
   };
 }
 
@@ -38,8 +38,10 @@ export function explainPressure(
       section: "observations",
       text:
         r.bias === "balanced"
-          ? "Recent trade activity has evened out between buyers and sellers."
-          : `Recent trade activity has shifted toward ${r.bias === "buyers" ? "buyer" : "seller"}-initiated volume.`,
+          ? "Buyers and sellers are now about even."
+          : r.bias === "buyers"
+            ? "Buyers have taken over the last 30 seconds."
+            : "Sellers have taken over the last 30 seconds.",
       highlight,
     });
   }
@@ -47,7 +49,7 @@ export function explainPressure(
     id: "pressure-m",
     source: r.status === "ok" ? "feed" : "screen",
     section: "observations",
-    text: r.status === "ok" ? d.measurement : `Pressure meter unavailable: ${d.measurement}`,
+    text: r.status === "ok" ? d.measurement : `The buyers vs. sellers meter can't give a reading right now. ${d.measurement}`,
     highlight,
   });
   if (d.interpretation) {

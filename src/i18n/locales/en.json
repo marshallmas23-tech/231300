@@ -670,11 +670,11 @@
   },
   "t88": {
     "title": "88 Trader (optional)",
-    "enable": "Enable 88 Trader mode",
-    "hint": "Analysis-only trading companion: a second chart window that explains what's on your trading app by voice, highlights candles, levels and zones as it talks, and measures recent buyer/seller-initiated trade activity from Coinbase's public feed. It never places orders. Off by default — ClickyX works exactly as before while it's off.",
-    "instrument": "Instrument (Coinbase)",
-    "open": "Open 88 Trader window",
+    "enable": "Turn on 88 Trader",
+    "hint": "88 Trader opens a second chart window. It looks at your trading app, explains what's going on in plain words, and marks each spot on its chart as it talks. It also shows whether buyers or sellers are pushing harder right now, using real trades from Coinbase. It only explains. It never buys or sells. It's off unless you turn it on, and ClickyX works the same as before while it's off.",
+    "instrument": "Market to watch (from Coinbase)",
+    "open": "Open 88 Trader",
     "paletteOpen": "Open 88 Trader",
-    "paletteOpenDesc": "Open the 88 Trader analysis window"
+    "paletteOpenDesc": "Open the 88 Trader chart window"
   }
 }

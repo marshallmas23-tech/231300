@@ -88,20 +88,25 @@ export function matchInstrument(feed: Instrument, screen: ScreenInstrument | nul
   const fs = normalizeSymbol(feed.symbol);
 
   if (ss && fs && ss !== fs) {
-    return { state: "mismatch", reason: `Your chart shows ${ss}; the feed is ${fs}.` };
+    return { state: "mismatch", reason: `Your chart shows ${ss}, but 88 Trader is watching ${fs}.` };
   }
   if (sx && fx && sx !== fx) {
     return {
       state: "mismatch",
-      reason: `Your chart is on ${sx}; the feed is from ${fx}. Trades on different exchanges differ.`,
+      reason: `Your chart is from ${titleCase(sx)}, but 88 Trader's trades come from ${titleCase(fx)}. Trades on different exchanges are not the same.`,
     };
   }
-  if (ss && sx) return { state: "matched", reason: `Chart and feed are both ${fx} ${fs}.` };
-  const missing = [!sx ? "exchange" : null, !ss ? "symbol" : null].filter(Boolean).join(" and ");
+  if (ss && sx) return { state: "matched", reason: `Your chart and 88 Trader both show ${titleCase(fx)} ${fs}.` };
+  const missing = [!sx ? "exchange name" : null, !ss ? "market name" : null].filter(Boolean).join(" or ");
   return {
     state: "unverified",
-    reason: `Couldn't read the chart's ${missing} from the screen, so the match isn't confirmed.`,
+    reason: `I couldn't read the ${missing} on your screen yet, so I can't be sure it matches.`,
   };
+}
+
+function titleCase(s: string | null): string {
+  if (!s) return "";
+  return s === "binanceus" ? "Binance.US" : s === "okx" || s === "cme" ? s.toUpperCase() : s[0].toUpperCase() + s.slice(1);
 }
 
 /** Feed measurements may be presented as describing the chart only when matched/unverified. */

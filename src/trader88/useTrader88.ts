@@ -34,6 +34,8 @@ export interface Turn {
   screenSource: "tracked" | "screens" | "none";
   fallback: boolean;
   error?: string;
+  /** Built locally from trade data (no AI, no screenshot). */
+  local?: boolean;
   at: number;
 }
 
@@ -89,7 +91,7 @@ export function useTrader88() {
     setTapeVersion((v) => v + 1);
     if (!settings.feedEnabled) {
       setFeedStatus("off");
-      setFeedDetail("Live feed turned off.");
+      setFeedDetail("Live trades are turned off.");
       return;
     }
     const feed = new CoinbaseTradeFeed(
@@ -343,7 +345,7 @@ export function useTrader88() {
       setAskState("listening");
     } catch (e) {
       setAskState("error");
-      setTurns((t) => [{ id: ++turnId.current, question: "(voice)", segments: [], screenSource: "none", fallback: true, error: `Microphone: ${String(e)}`, at: Date.now() }, ...t]);
+      setTurns((t) => [{ id: ++turnId.current, question: "Voice question", segments: [], screenSource: "none", fallback: true, error: `The microphone didn't start. Check that ClickyX can use your mic. (${String(e)})`, at: Date.now() }, ...t]);
     }
   }, [stopSpeaking]);
 
@@ -387,7 +389,7 @@ export function useTrader88() {
     const segs = explainPressure(pressure, instrument.symbol, candles, intervalMs, false);
     const zone = segs.find((s) => s.highlight)?.highlight;
     setEvidence({
-      title: `Recent trade activity · last ${Math.round((pressure.windowEnd - pressure.windowStart) / 1000)}s`,
+      title: `Buyers vs. sellers · last ${Math.round((pressure.windowEnd - pressure.windowStart) / 1000)} seconds`,
       from: pressure.windowStart,
       to: pressure.windowEnd,
       priceLow: pressure.priceLow ?? 0,
@@ -401,7 +403,7 @@ export function useTrader88() {
       note: pressure.status === "ok" ? null : pressure.statusDetail,
     });
     if (zone) setActiveHighlight(zone);
-    setTurns((t) => [{ id: ++turnId.current, question: "Explain the pressure meter", segments: segs, screenSource: "none", fallback: false, at: Date.now() }, ...t]);
+    setTurns((t) => [{ id: ++turnId.current, question: "What is the buyers vs. sellers meter showing?", segments: segs, screenSource: "none", fallback: false, local: true, at: Date.now() }, ...t]);
     playSegments(segs);
   }, [pressure, instrument.symbol, candles, intervalMs, playSegments]);
 

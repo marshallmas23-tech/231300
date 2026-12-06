@@ -125,10 +125,10 @@ export function computePressure(input: PressureInput): PressureReading {
   if (input.feedStatus === "off" || input.feedStatus === "unsupported" || input.feedStatus === "connecting") {
     const detail =
       input.feedStatus === "unsupported"
-        ? "No live trade feed for this exchange/instrument."
+        ? "Live trades aren't available for this market."
         : input.feedStatus === "connecting"
-          ? "Connecting to the trade feed…"
-          : "Trade feed is off.";
+          ? "Connecting to live trades…"
+          : "Live trades are turned off.";
     return { ...base, status: "unavailable", statusDetail: detail };
   }
   if (input.match.state === "mismatch") {
@@ -142,15 +142,15 @@ export function computePressure(input: PressureInput): PressureReading {
       status: "stale",
       statusDetail:
         secs != null
-          ? `No feed messages for ${secs}s — numbers may be out of date.`
-          : "No feed messages received yet.",
+          ? `No new trades or updates for ${secs} seconds. These numbers may be old.`
+          : "No trades have come in yet.",
     };
   }
   if (trades.length < cfg.minTrades) {
     return {
       ...base,
       status: "low_activity",
-      statusDetail: `Only ${trades.length} trade${trades.length === 1 ? "" : "s"} in the last ${Math.round(cfg.windowMs / 1000)}s — too few to read pressure.`,
+      statusDetail: `Only ${trades.length} trade${trades.length === 1 ? "" : "s"} in the last ${Math.round(cfg.windowMs / 1000)} seconds. That's too few to tell who is in control.`,
     };
   }
 
@@ -164,16 +164,16 @@ export function computePressure(input: PressureInput): PressureReading {
       kind: "seller_absorption",
       text:
         bps < -cfg.stallBps
-          ? "Aggressive buying dominated but price fell. One possible interpretation is seller absorption — passive sell orders filling the buys. It could also be other venues leading, or a larger seller working an order."
-          : "Aggressive buying dominated while price stalled. One possible interpretation is seller absorption — passive sell orders filling the buys. Other readings are possible, such as buyers simply meeting a level or activity on other venues.",
+          ? "Buyers were pushing hard, but the price went down. One possible reason: sellers were quietly selling to every buyer. Traders call this absorption. It could also be other exchanges moving first, or one big seller."
+          : "Buyers were pushing hard, but the price barely moved. One possible reason: sellers were quietly selling to every buyer. Traders call this absorption. It could also be something else, like a price ceiling or other exchanges.",
     };
   } else if (bias === "sellers" && bps >= -cfg.stallBps) {
     interpretation = {
       kind: "buyer_absorption",
       text:
         bps > cfg.stallBps
-          ? "Aggressive selling dominated but price rose. One possible interpretation is buyer absorption — passive bids soaking up the selling. Other venues leading is another possibility."
-          : "Aggressive selling dominated while price held. One possible interpretation is buyer absorption — passive bids soaking up the selling. Other readings are possible.",
+          ? "Sellers were pushing hard, but the price went up. One possible reason: buyers were quietly buying from every seller. Traders call this absorption. Other exchanges moving first could also explain it."
+          : "Sellers were pushing hard, but the price barely moved. One possible reason: buyers were quietly buying from every seller. Traders call this absorption. It could also be something else.",
     };
   }
   return { ...base, bias, interpretation };
@@ -189,27 +189,38 @@ export function formatSize(v: number): string {
   if (v >= 1000) return v.toLocaleString(undefined, { maximumFractionDigits: 0 });
   if (v >= 10) return v.toFixed(1);
   if (v >= 1) return v.toFixed(2);
-  return v.toFixed(4);
+  // Small amounts: up to 4 decimals without trailing zeros ("0.3", "0.0425").
+  return String(Number(v.toFixed(4)));
 }
 
-/** Plain-language summary with sources kept separate (measurement vs interpretation). */
+/** First part of a symbol ("BTC" in "BTC-USD"): the unit trade sizes are counted in. */
+export function baseUnit(symbol: string): string {
+  return symbol.split("-")[0] || "";
+}
+
+/** Money format for USD-quoted markets ("$4.39"), plain number otherwise. */
+export function fmtMoney(p: number, symbol: string): string {
+  const quote = symbol.split("-")[1] ?? "";
+  return /^USD/.test(quote) ? `$${fmtPrice(p)}` : `${fmtPrice(p)} ${quote}`.trim();
+}
+
+/** Plain-language summary (6th–8th grade). Measurement and interpretation stay separate. */
 export function describePressure(r: PressureReading, symbol: string): {
   measurement: string;
   interpretation: string | null;
 } {
   if (r.status !== "ok") return { measurement: r.statusDetail, interpretation: null };
   const pct = Math.round((r.buyShare ?? 0) * 100);
-  const dir =
-    r.priceChange == null
-      ? "unchanged"
+  const unit = baseUnit(symbol);
+  const moved =
+    r.priceChange == null || r.priceChange === 0
+      ? "The price did not change"
       : r.priceChange > 0
-        ? `up ${fmtPrice(r.priceChange)}`
-        : r.priceChange < 0
-          ? `down ${fmtPrice(-r.priceChange)}`
-          : "unchanged";
+        ? `The price went up ${fmtMoney(r.priceChange, symbol)}`
+        : `The price went down ${fmtMoney(-r.priceChange, symbol)}`;
   const secs = Math.round((r.windowEnd - r.windowStart) / 1000);
   return {
-    measurement: `Last ${secs}s on ${symbol}: buyer-initiated ${formatSize(r.buyVolume)} vs seller-initiated ${formatSize(r.sellVolume)} (${pct}% buys) across ${r.tradeCount} trades; price ${dir} over the same window.`,
+    measurement: `In the last ${secs} seconds, buyers pushed ${formatSize(r.buyVolume)} ${unit} and sellers pushed ${formatSize(r.sellVolume)} ${unit}. That is ${pct}% buyers, across ${r.tradeCount} trades. ${moved} in that time.`,
     interpretation: r.interpretation?.text ?? null,
   };
 }

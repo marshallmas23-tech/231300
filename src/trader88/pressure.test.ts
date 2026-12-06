@@ -61,20 +61,23 @@ describe("pressure meter — recorded cases", () => {
   it("buying into a stall reports both measurements and absorption as one possible interpretation", () => {
     const r = replay(buyingIntoStall as Recording);
     const d = describePressure(r, "BTC-USD");
-    expect(d.measurement).toMatch(/buyer-initiated/);
-    expect(d.measurement).toMatch(/price/);
-    expect(d.interpretation).toMatch(/One possible interpretation is seller absorption/);
+    // Both measurements, in plain words…
+    expect(d.measurement).toMatch(/buyers pushed [\d.]+ BTC and sellers pushed [\d.]+ BTC/);
+    expect(d.measurement).toMatch(/The price (did not change|went (up|down) \$[\d.,]+) in that time\./);
+    // …and absorption offered only as one possible reason.
+    expect(d.interpretation).toMatch(/One possible reason: sellers were quietly selling/);
+    expect(d.interpretation).toMatch(/absorption/);
   });
 
-  it("low activity explains why it can't read pressure", () => {
+  it("low activity explains why it can't tell who is in control", () => {
     const r = replay(lowActivity as Recording);
-    expect(r.statusDetail).toMatch(/too few/);
+    expect(r.statusDetail).toMatch(/too few to tell who is in control/);
     expect(r.interpretation).toBeNull();
   });
 
   it("stale feed reports how long it has been silent", () => {
     const r = replay(stale as Recording);
-    expect(r.statusDetail).toMatch(/No feed messages for \d+s/);
+    expect(r.statusDetail).toMatch(/No new trades or updates for \d+ seconds/);
   });
 
   it("mismatched chart/feed never reports a bias", () => {
@@ -88,7 +91,7 @@ describe("pressure meter — recorded cases", () => {
     expect(off.status).toBe("unavailable");
     const uns = computePressure({ trades: [], now: 0, feedStatus: "unsupported", lastMessageAt: null, match: matched });
     expect(uns.status).toBe("unavailable");
-    expect(uns.statusDetail).toMatch(/No live trade feed/);
+    expect(uns.statusDetail).toMatch(/Live trades aren't available/);
   });
 
   it("detects a bias shift between ok readings only", () => {
@@ -99,5 +102,26 @@ describe("pressure meter — recorded cases", () => {
     expect(detectShift(a, a)).toBe(false);
     expect(detectShift(low, b)).toBe(false);
     expect(detectShift(null, b)).toBe(false);
+  });
+});
+
+describe("plain language (6th–8th grade)", () => {
+  const JARGON = /\b(initiated|aggressor|aggressive|bps|basis points?|invalidat\w*|interpretation|instrument|stale|liquidity|vwap|order flow|venue)\b/i;
+  const texts = recordings.flatMap((rec) => {
+    const r = replay(rec);
+    const d = describePressure(r, "BTC-USD");
+    return [r.statusDetail, d.measurement, d.interpretation ?? ""].filter(Boolean);
+  });
+
+  it("meter messages avoid trading jargon", () => {
+    for (const t of texts) expect(JARGON.test(t)).toBe(false);
+  });
+
+  it("meter messages use short sentences (25 words or fewer)", () => {
+    for (const t of texts) {
+      for (const sentence of t.split(/(?<=[.!?])\s+/)) {
+        expect(sentence.split(/\s+/).filter(Boolean).length).toBeLessThanOrEqual(25);
+      }
+    }
   });
 });
