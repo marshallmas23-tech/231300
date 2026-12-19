@@ -305,7 +305,7 @@ export function Chart(props: ChartProps) {
       const strong = hlKey(h) === activeKey;
       g.strokeStyle = strong ? COLORS.hl : COLORS.hlFaint;
       g.lineWidth = strong ? 2 : 1;
-      let box: { x: number; y: number; w: number; h: number } | null = null;
+      let box: { x: number; y: number; w: number; h: number };
       if (h.kind === "candle") {
         const c = view.vis.find((v) => v.time === h.time);
         if (!c) continue;

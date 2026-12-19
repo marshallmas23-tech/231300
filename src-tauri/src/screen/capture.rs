@@ -1,6 +1,6 @@
 use base64::Engine;
-use image::codecs::jpeg::JpegEncoder;
 use image::buffer::ConvertBuffer;
+use image::codecs::jpeg::JpegEncoder;
 use serde::Serialize;
 use xcap::{Monitor, Window};
 
@@ -90,7 +90,8 @@ fn capture_monitor(monitor: &Monitor) -> Result<ScreenImage, String> {
     let img = monitor
         .capture_image()
         .map_err(|e| format!("monitor capture: {e}"))?;
-    let data_base64 = base64::engine::general_purpose::STANDARD.encode(encode_rgba_as_jpeg(&img, 85)?);
+    let data_base64 =
+        base64::engine::general_purpose::STANDARD.encode(encode_rgba_as_jpeg(&img, 85)?);
     Ok(ScreenImage {
         id,
         width,
@@ -149,7 +150,8 @@ pub fn capture_focused_window() -> Result<Option<ScreenImage>, String> {
             let id = w.id().map_err(|e| format!("window id: {e}"))?;
             let width = img.width();
             let height = img.height();
-            let data_base64 = base64::engine::general_purpose::STANDARD.encode(encode_rgba_as_jpeg(&img, 85)?);
+            let data_base64 =
+                base64::engine::general_purpose::STANDARD.encode(encode_rgba_as_jpeg(&img, 85)?);
             return Ok(Some(ScreenImage {
                 id,
                 width,

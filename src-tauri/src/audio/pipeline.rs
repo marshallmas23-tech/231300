@@ -208,8 +208,9 @@ impl VoicePipeline {
 
         let sample_rate = self.sample_rate;
         self.emit_event("processing-start", serde_json::json!({}));
-        let result =
-            block_on_bg(async { stt::transcribe_recording(&audio_data, &stt_cfg, sample_rate).await });
+        let result = block_on_bg(async {
+            stt::transcribe_recording(&audio_data, &stt_cfg, sample_rate).await
+        });
         self.emit_event("processing-end", serde_json::json!({}));
 
         match &result {

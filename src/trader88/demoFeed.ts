@@ -59,12 +59,16 @@ export class DemoSocket implements SocketLike {
   private timers: ReturnType<typeof setInterval>[] = [];
   private product = "BTC-USD";
   private ticks = 0;
+  private closed = false;
 
   constructor() {
-    setTimeout(() => this.onopen?.({}), 30);
+    setTimeout(() => {
+      if (!this.closed) this.onopen?.({});
+    }, 30);
   }
 
   send(data: string): void {
+    if (this.closed) return;
     try {
       const m = JSON.parse(data) as { product_ids?: string[] };
       this.product = m.product_ids?.[0] ?? this.product;
@@ -81,6 +85,7 @@ export class DemoSocket implements SocketLike {
   }
 
   close(): void {
+    this.closed = true;
     for (const t of this.timers) clearInterval(t);
     this.timers = [];
   }
@@ -92,7 +97,7 @@ export class DemoSocket implements SocketLike {
       regime = cycle[(this.ticks / 100) % cycle.length];
     }
     if (regime === "stale") return;
-    const n = regime === "quiet" ? (Math.random() < 0.04 ? 1 : 0) : 1 + Math.floor(Math.random() * 3);
+    const n = regime === "quiet" ? (Math.random() < 0.02 ? 1 : 0) : 1 + Math.floor(Math.random() * 3);
     for (let i = 0; i < n; i++) {
       const buyP =
         regime === "buyers" ? 0.8 : regime === "sellers" ? 0.2 : regime === "absorption" ? 0.85 : 0.5;

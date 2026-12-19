@@ -14,7 +14,7 @@ import { CoinbaseTradeFeed, COINBASE_EXCHANGE_ID, candlesUrl, parseCoinbaseCandl
 import { DemoSocket, demoCandles } from "./demoFeed";
 import { computeLevels } from "./levels";
 import { feedUsableForChart, matchInstrument } from "./instrument";
-import { computePressure, detectShift, type PressureReading } from "./pressure";
+import { computePressure, detectShift, fmtPrice, type PressureReading } from "./pressure";
 import { buildAnalysisPrompt } from "./prompt";
 import { parseAnalysis } from "./response";
 import { ScreenTracker } from "./screenTracker";
@@ -349,13 +349,13 @@ export function useTrader88() {
           const end = bars[bars.length - 1].close;
           const segments: Segment[] = [{
             id: "chart-move", section: "context", source: "interpretation",
-            text: `Across the last ${bars.length} candles, ${c.instrument.symbol} moved from ${start} to ${end} (${((end / start - 1) * 100).toFixed(2)}%).`,
+            text: `Across the last ${bars.length} candles, ${c.instrument.symbol} moved from $${fmtPrice(start)} to $${fmtPrice(end)} (${((end / start - 1) * 100).toFixed(2)}%).`,
           }];
           for (const level of c.levels.filter(l => l.kind === "range_low" || l.kind === "range_high")) {
             const label = level.kind === "range_low" ? "Range low" : "Range high";
             segments.push({
               id: level.kind, section: "levels", source: "interpretation",
-              text: `${label} at ${level.price} is a possible ${level.kind === "range_low" ? "support" : "resistance"} level.`,
+              text: `${label} at $${fmtPrice(level.price)} is a possible ${level.kind === "range_low" ? "support" : "resistance"} level.`,
               highlight: { kind: "level", price: level.price, label },
             });
           }

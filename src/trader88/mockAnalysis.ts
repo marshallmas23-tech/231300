@@ -27,7 +27,7 @@ export function mockTrader88Analysis(prompt: string): string {
   const big = rows.slice(-20).reduce((a, r) => (r[2] - r[3] > a[2] - a[3] ? r : a), rows[rows.length - 1]);
   const fmt = (n: number) => "$" + n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const question = prompt.match(/^USER QUESTION: (.*)$/m)?.[1] ?? "";
-  if (/\b(read|understand|teach|walk me through|explain)\b/i.test(question) && /\b(charts?|candles?|candlesticks?)\b/i.test(question)) {
+  if (/\b(read|understand|teach|walk me through|explain)\b/i.test(question) && /\b(charts?|candles?|candlesticks?)\b/i.test(question) && !/\b(draw|support|resistance|levels?)\b/i.test(question)) {
     // The newest candle can still change. Use the one immediately before it.
     const [time, open, high, low, close] = rows[rows.length - 2];
     const direction = close > open ? "closed higher (green)" : close < open ? "closed lower (red)" : "closed where it opened";

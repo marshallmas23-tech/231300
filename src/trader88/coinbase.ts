@@ -150,6 +150,11 @@ export class CoinbaseTradeFeed {
     const s = this.socket;
     this.socket = null;
     if (s) {
+      // Detach every handler so a socket that is still opening (or has
+      // messages in flight) can't push trades into the next feed's tape.
+      s.onopen = null;
+      s.onmessage = null;
+      s.onerror = null;
       s.onclose = null;
       try {
         s.close();
@@ -172,9 +177,11 @@ export class CoinbaseTradeFeed {
     }
     this.socket = s;
     s.onopen = () => {
+      if (this.stopped || this.socket !== s) return;
       s.send(subscribeMessage(this.productId));
     };
     s.onmessage = (ev) => {
+      if (this.stopped || this.socket !== s) return;
       const m = parseCoinbaseMessage(ev.data);
       if (m.kind === "trade") {
         if (m.productId !== this.productId) return;

@@ -80,17 +80,28 @@ async fn windows_dictation(wav: Vec<u8>) -> Result<String, String> {
         .map(|path| std::path::PathBuf::from(path).join("ADA-Trader-Speech"));
     let mut command = if let Some(dir) = speech_dir.filter(|dir| {
         dir.join(r"venv\Scripts\python.exe").is_file()
-            && dir.join(r"vosk-model-small-en-us-0.15\am\final.mdl").is_file()
+            && dir
+                .join(r"vosk-model-small-en-us-0.15\am\final.mdl")
+                .is_file()
     }) {
         let mut command = Command::new(dir.join(r"venv\Scripts\python.exe"));
-        command.args(["-I", "-c", include_str!("local_dictation.py")])
+        command
+            .args(["-I", "-c", include_str!("local_dictation.py")])
             .arg(dir.join("vosk-model-small-en-us-0.15"));
         command
     } else {
-        let system = std::env::var_os("SystemRoot").ok_or("Windows system directory unavailable")?;
-        let mut command = Command::new(std::path::PathBuf::from(system)
-            .join(r"System32\WindowsPowerShell\v1.0\powershell.exe"));
-        command.args(["-NoProfile", "-NonInteractive", "-Command", include_str!("windows_dictation.ps1")]);
+        let system =
+            std::env::var_os("SystemRoot").ok_or("Windows system directory unavailable")?;
+        let mut command = Command::new(
+            std::path::PathBuf::from(system)
+                .join(r"System32\WindowsPowerShell\v1.0\powershell.exe"),
+        );
+        command.args([
+            "-NoProfile",
+            "-NonInteractive",
+            "-Command",
+            include_str!("windows_dictation.ps1"),
+        ]);
         command
     };
     // Only the bundled script is executed. Audio travels via a binary pipe.
@@ -104,13 +115,19 @@ async fn windows_dictation(wav: Vec<u8>) -> Result<String, String> {
         .map_err(|e| format!("Could not launch Windows speech recognition: {e}"))?;
     let recognize = async {
         let mut input = child.stdin.take().ok_or("Missing speech input pipe")?;
-        input.write_all(&wav).await.map_err(|e| format!("Windows speech input failed: {e}"))?;
+        input
+            .write_all(&wav)
+            .await
+            .map_err(|e| format!("Windows speech input failed: {e}"))?;
         drop(input);
         let output = child.wait_with_output().await.map_err(|e| e.to_string())?;
         if !output.status.success() {
             return Err("Windows dictation unavailable. Install a Windows speech language or configure a speech provider.".to_string());
         }
-        Ok(String::from_utf8_lossy(&output.stdout).split_whitespace().collect::<Vec<_>>().join(" "))
+        Ok(String::from_utf8_lossy(&output.stdout)
+            .split_whitespace()
+            .collect::<Vec<_>>()
+            .join(" "))
     };
     tokio::time::timeout(std::time::Duration::from_secs(45), recognize)
         .await

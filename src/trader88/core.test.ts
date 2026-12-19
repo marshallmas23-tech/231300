@@ -163,6 +163,41 @@ describe("coinbase adapter", () => {
     feed.stop();
     expect(states[states.length - 1]).toBe("off");
   });
+
+  it("a feed stopped while its socket is still opening never delivers trades", () => {
+    // Regression: React StrictMode / quick market switches stop a feed before
+    // its socket opens. The old socket must not subscribe or push trades.
+    type H = Pick<SocketLike, "onopen" | "onmessage" | "onerror" | "onclose">;
+    const made: (SocketLike & { sent: string[]; handlers: () => H })[] = [];
+    const trades: Trade[] = [];
+    const feed = new CoinbaseTradeFeed(
+      {
+        productId: "BTC-USD",
+        socketFactory: () => {
+          const s = {
+            sent: [] as string[],
+            onopen: null, onmessage: null, onerror: null, onclose: null,
+            send(d: string) { this.sent.push(d); },
+            close() { /* real sockets close asynchronously */ },
+            handlers() { return { onopen: this.onopen, onmessage: this.onmessage, onerror: this.onerror, onclose: this.onclose }; },
+          } as SocketLike & { sent: string[]; handlers: () => H };
+          made.push(s);
+          return s;
+        },
+      },
+      { onTrade: (x) => trades.push(x), onActivity: () => {}, onState: () => {} },
+    );
+    feed.start();
+    const pending = made[0];
+    const { onopen, onmessage } = { onopen: pending.onopen, onmessage: pending.onmessage };
+    feed.stop();
+    expect(pending.handlers()).toEqual({ onopen: null, onmessage: null, onerror: null, onclose: null });
+    // Even if a captured handler fires late, it is ignored.
+    onopen?.({});
+    onmessage?.({ data: JSON.stringify({ type: "match", trade_id: 9, side: "buy", size: "1", price: "10", product_id: "BTC-USD", time: "2026-01-01T00:00:00Z" }) });
+    expect(pending.sent).toEqual([]);
+    expect(trades).toEqual([]);
+  });
 });
 
 describe("trade tape and aggregation", () => {

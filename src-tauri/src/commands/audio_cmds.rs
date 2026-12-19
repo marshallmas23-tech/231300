@@ -135,11 +135,15 @@ pub async fn speak_text(
         let result = pipe.speak_response(&text);
         drop(pipe);
         #[cfg(target_os = "windows")]
-        if trader && matches!(&result, Err(message) if message.starts_with("No API key for provider")) {
+        if trader
+            && matches!(&result, Err(message) if message.starts_with("No API key for provider"))
+        {
             return local_voice(&text);
         }
         result
-    }).await.map_err(|error| error.to_string())?
+    })
+    .await
+    .map_err(|error| error.to_string())?
 }
 
 #[cfg(target_os = "windows")]
@@ -148,10 +152,14 @@ fn local_voice(text: &str) -> Result<Vec<u8>, String> {
     use std::os::windows::process::CommandExt;
     use std::process::{Command, Stdio};
     let system = std::env::var_os("SystemRoot").ok_or("Windows system directory unavailable")?;
-    let executable = std::path::PathBuf::from(system)
-        .join(r"System32\WindowsPowerShell\v1.0\powershell.exe");
+    let executable =
+        std::path::PathBuf::from(system).join(r"System32\WindowsPowerShell\v1.0\powershell.exe");
     let mut child = Command::new(executable)
-        .args(["-NoProfile", "-NonInteractive", "-Command", r#"
+        .args([
+            "-NoProfile",
+            "-NonInteractive",
+            "-Command",
+            r#"
             $ErrorActionPreference = 'Stop'
             Add-Type -AssemblyName System.Speech
             [Console]::InputEncoding = [Text.Encoding]::UTF8
@@ -161,11 +169,20 @@ fn local_voice(text: &str) -> Result<Vec<u8>, String> {
             $voice.Speak([Console]::In.ReadToEnd())
             $voice.SetOutputToNull()
             $audio.WriteTo([Console]::OpenStandardOutput())
-        "#])
+        "#,
+        ])
         .creation_flags(0x08000000)
-        .stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null())
-        .spawn().map_err(|e| e.to_string())?;
-    child.stdin.take().ok_or("Missing voice pipe")?.write_all(text.as_bytes()).map_err(|e| e.to_string())?;
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .spawn()
+        .map_err(|e| e.to_string())?;
+    child
+        .stdin
+        .take()
+        .ok_or("Missing voice pipe")?
+        .write_all(text.as_bytes())
+        .map_err(|e| e.to_string())?;
     let output = child.wait_with_output().map_err(|e| e.to_string())?;
     if !output.status.success() || !output.stdout.starts_with(b"RIFF") {
         return Err("Windows voice unavailable".into());
