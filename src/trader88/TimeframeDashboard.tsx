@@ -14,6 +14,8 @@ type Props = {
   trade?: Trade;
   stock?: boolean;
   unavailable?: boolean;
+  /** Shown when this symbol/timeframe isn't confirmed to be the user's chart. */
+  warning?: string;
 };
 
 function readFrames(key: string) {
@@ -27,7 +29,7 @@ function readFrames(key: string) {
   return defaultFrames;
 }
 
-export function TimeframeDashboard({ symbol, demo, selected, onSelect, candles, stock, trade, unavailable }: Props) {
+export function TimeframeDashboard({ symbol, demo, selected, onSelect, candles, stock, trade, unavailable, warning }: Props) {
   const key = "ada.timeframes." + (stock ? "stocks" : "crypto");
   const [visible, setVisible] = useState<number[]>(() => readFrames(key));
   const [editing, setEditing] = useState(false);
@@ -64,6 +66,7 @@ export function TimeframeDashboard({ symbol, demo, selected, onSelect, candles, 
       <div className="t88-frame-head">
         <strong>Momentum</strong>
         <span>9 / 21 EMA · {symbol}</span>
+        {warning && <span className="t88-frame-warning" data-testid="t88-frames-warning" title="These signals are for ADA's chart. Check the market and candle size on your screen.">⚠ {warning}</span>}
         <button onClick={() => setEditing(!editing)} aria-expanded={editing}>{editing ? "Done" : "Customize"}</button>
       </div>
       <div className="t88-frame-list">

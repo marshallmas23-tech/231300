@@ -3,6 +3,14 @@
  * JSON analysis from the data block inside the prompt, so highlights land on
  * real candles. Never used inside the Tauri app.
  */
+/** What the simulated "user's screen" shows (tests can set window.__t88DemoScreen). */
+function demoScreen(prompt: string): Record<string, unknown> {
+  const seeded = (globalThis as { __t88DemoScreen?: Record<string, unknown> }).__t88DemoScreen;
+  if (seeded) return seeded;
+  const m = prompt.match(/^ADA CHART: (\S+) (\S+), (\d+)-second candles, last price (\d+(?:\.\d+)?)/m);
+  return m ? { exchange: m[1], symbol: m[2], timeframe: `${Number(m[3]) / 60}m`, price: Number(m[4]) } : {};
+}
+
 export function mockTrader88Analysis(prompt: string): string {
   const candleBlock = prompt.split("CANDLES (")[1]?.split("CANDIDATE LEVELS")[0] ?? "";
   const rows = candleBlock
@@ -32,7 +40,7 @@ export function mockTrader88Analysis(prompt: string): string {
     const [time, open, high, low, close] = rows[rows.length - 2];
     const direction = close > open ? "closed higher (green)" : close < open ? "closed lower (red)" : "closed where it opened";
     return JSON.stringify({
-      screen_instrument: null,
+      screen_instrument: demoScreen(prompt),
       segments: [
         { section: "context", source: "screen", text: "Read from left to right. Each candle covers one time interval. Start with the highlighted candle, just before the newest one.", highlight: { kind: "candle", time, label: "Start here" } },
         { section: "context", source: "screen", text: "The thick body shows where price opened and closed. This candle opened at " + fmt(open) + " and " + direction + " at " + fmt(close) + ".", highlight: { kind: "candle", time, label: "Open and close" } },
@@ -56,5 +64,5 @@ export function mockTrader88Analysis(prompt: string): string {
     }
   }
   segments.push({ section: "observations", source: "interpretation", text: "Tip: wait for a candle to finish at that price. Don't react to the first touch." } as never);
-  return "```json\n" + JSON.stringify({ screen_instrument: null, segments }) + "\n```";
+  return "```json\n" + JSON.stringify({ screen_instrument: demoScreen(prompt), segments }) + "\n```";
 }

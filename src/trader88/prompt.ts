@@ -25,12 +25,14 @@ export interface PromptInput {
     pressure: PressureReading | null;
     vap: readonly PriceVolume[];
   };
+  /** IBKR connector data, when the connector is running. */
+  broker?: { symbol: string; candles: readonly Candle[] } | null;
   /** Max candles to include (default 60). */
   maxCandles?: number;
 }
 
 export const RESPONSE_SCHEMA = `{
-  "screen_instrument": { "exchange": string|null, "symbol": string|null, "timeframe": string|null },
+  "screen_instrument": { "exchange": string|null, "symbol": string|null, "timeframe": string|null, "price": number|null },
   "segments": [
     {
       "section": "context" | "levels" | "entries" | "invalidation" | "observations",
@@ -74,9 +76,19 @@ export function buildAnalysisPrompt(p: PromptInput): string {
     feedBlock = `NO USABLE FEED — ${p.feed.statusText}. ${p.feed.match.reason} Do NOT use source "feed" and do not cite buy/sell volume figures.`;
   }
 
+  const lastClose = p.candles[p.candles.length - 1]?.close;
+  const brokerRows = (p.broker?.candles ?? []).slice(-max).map((c) => `${c.time},${c.open},${c.high},${c.low},${c.close},${round(c.volume)}`).join("\n");
   return `You are ADA Trader, an analysis-only market explainer inside ClickyX. The user is looking at their own trading app (${
     p.hasScreenshot ? "a screenshot is attached" : "no screenshot is available — rely on the data below"
-  }). ADA Trader also shows its own chart of ${p.instrument.exchange} ${p.instrument.symbol} (${p.intervalSec}s candles); you highlight things on THAT chart using the exact candle times and prices below.
+  }).
+ADA CHART: ${p.instrument.exchange} ${p.instrument.symbol}, ${p.intervalSec}-second candles, last price ${lastClose ?? "unknown"}. ADA Trader shows this chart; you highlight things on it using the exact candle times and prices below.
+${p.broker ? `BROKER DATA: IBKR ${p.broker.symbol}, 1-minute candles (combine them for larger candle sizes).` : "BROKER DATA: none (no broker connected)."}
+
+DATA PRIORITY — follow exactly:
+1. BROKER DATA, only if its symbol is the market on the user's screen.
+2. The user's screenshot.
+3. ADA CHART data and highlights, only if the market, exchange, candle size AND price on the user's screen all match ADA CHART.
+If the screen shows a different market, exchange or candle size than ADA CHART (for example AAPL 5-minute on IBKR vs BTC-USD 1-minute on Coinbase), never describe ADA CHART candles, levels or trades as the user's chart, and use no highlights. If you can't tell what the screen shows, say so plainly and explain what data you can see.
 
 USER QUESTION: ${p.question}
 
@@ -94,7 +106,7 @@ ${p.chartOnly ? "- Analyze only the selected ADA Trader chart. Explain the trend
 - PLAIN LANGUAGE: write for an average American adult at a 6th–8th grade reading level. Use short sentences (about 15 words or fewer) and everyday words. Say "buyers pushed the price up" instead of "aggressive buy-side flow". Avoid jargon such as liquidity, bps, VWAP, confluence, order flow, invalidation, absorption, delta or R:R. If a trading word is truly needed (support, resistance, candle, breakout, absorption), explain it in a few simple words the first time, e.g. "support, a price where buyers stepped in before". Write prices like "$97,250". Say "a possible setup" or "one idea", never "you should".
 - Each segment's text: 1–2 short spoken sentences, under 30 words, no markdown, no bracket tags like [POINT].
 - Highlight labels: 1–3 plain words, e.g. "Price floor", "Price ceiling", "Big drop", "Now".
-- 6–12 segments. Report the exchange/symbol/timeframe you can read on the user's screen in "screen_instrument" (null if unreadable).
+- 6–12 segments. Report the exchange, symbol, candle size (timeframe, e.g. "5m", "1h", "1D") and last price you can read on the user's screen in "screen_instrument" (null for anything unreadable).
 - Reply with ONLY a JSON object matching this schema, nothing else:
 ${RESPONSE_SCHEMA}
 
@@ -105,7 +117,10 @@ CANDIDATE LEVELS (computed from the candles):
 ${levels}
 
 FEED MEASUREMENTS:
-${feedBlock}`;
+${feedBlock}${p.broker ? `
+
+BROKER CANDLES (IBKR ${p.broker.symbol}, t,o,h,l,c,volume):
+${brokerRows || "(no candles)"}` : ""}`;
 }
 
 function round(v: number): number {

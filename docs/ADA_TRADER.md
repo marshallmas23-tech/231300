@@ -48,6 +48,18 @@ All ADA Trader text is written for an average American adult, at about a 6th–8
 | 2 · Live trade feed | Coinbase Exchange public `matches` WebSocket for one instrument. It uses each trade's price, size, timestamp and aggressor (Coinbase's `side` is the maker side, so the aggressor is the opposite). The trade evidence panel shows buyer/seller-initiated volume at each price. Highlights are clickable, with a trade list and replay. Each statement is labelled **Screen**, **Feed** or **Interpretation**. The parser re-labels "Feed" claims when the feed isn't usable, and "Screen" claims when no screenshot was attached. Stale, unsupported or mismatched feeds fall back to screen-based explanations. |
 | 3 · Pressure meter | A rolling 30 s window shows buyer- vs seller-initiated volume plus the price change over the same window. It is labelled "Recent trade activity". It shows explicit states for unavailable, mismatch, stale (no messages for 10 s) and low activity (fewer than 8 trades). Shifts are flagged and can be announced. When aggressive buying dominates while price stalls, it shows both measurements and calls seller absorption *one possible interpretation*. |
 
+## Which data answers a question
+
+ADA Trader uses data in this order, for typed questions, voice, "Analyze chart & draw levels", candle and buyers/sellers answers, the Momentum indicators and possible-entry ideas (`src/trader88/sources.ts`):
+
+1. **Connected broker** (local IBKR connector) — only when its stock is the one on your screen.
+2. **Your trading screen** — a screenshot, read by your AI provider (market, exchange, candle size, last price).
+3. **ADA's own chart** (Coinbase) — only when market, exchange, candle size **and** price all match your screen (price within 1%).
+
+If your screen shows AAPL on 5-minute IBKR candles, ADA never answers from its 1-minute Coinbase chart: it says what it sees on each side, answers from your screen, draws nothing on its own chart, and leaves Coinbase trade numbers out. Candle questions and "draw levels" are refused until ADA's chart matches (a banner offers to switch ADA's candle size or market). When ADA can't confirm a match — it hasn't seen your screen in the last 3 minutes, or couldn't read the candle size or price — it says so first and explains what data it can see. Without an AI provider ADA can't read your screen, so it can't confirm a match.
+
+Browser preview: `window.dispatchEvent(new CustomEvent("t88-demo-screen", { detail: { exchange: "IBKR", symbol: "AAPL", timeframe: "5m", price: 190 } }))` simulates what your screen shows.
+
 ## Chart ↔ feed matching
 The model reports the exchange, symbol and timeframe it can read on your screen. `matchInstrument` normalizes spellings (`COINBASE:BTCUSD`, `BTC/USD`, `XBTUSD`, perpetual suffixes) and returns:
 - **matched** — exchange and symbol both read and equal.

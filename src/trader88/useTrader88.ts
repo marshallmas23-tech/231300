@@ -24,6 +24,8 @@ import { explainPressure } from "./shift";
 import { makeTtsSpeaker, speakSegments, type SpeechHandle } from "./speech";
 import { TradeTape, mergeTradesIntoCandles, niceStep, volumeAtPrice } from "./tape";
 import { collectEvidence, type Evidence } from "./evidence";
+import { parseIbkrSnapshot } from "./ibkr";
+import { adaNote, compareChart, describeChart, parseTimeframe, planSources, type ChartIdentity, type ScreenView } from "./sources";
 import type { FeedStatus, Highlight, Instrument, ScreenInstrument, Segment } from "./types";
 
 export type AskState = "idle" | "listening" | "transcribing" | "capturing" | "thinking" | "speaking" | "error";
@@ -45,6 +47,11 @@ export interface Turn {
 
 /** True in the browser preview / Playwright (no Tauri): use demo market data. */
 export const DEMO_MODE = !isTauri || (typeof location !== "undefined" && /[?&]demo=1/.test(location.search));
+
+/** A spoken heads-up about which data an answer can (or can't) use. */
+function sourceNote(text: string): Segment {
+  return { id: "source-note", section: "context", source: "interpretation", text };
+}
 
 /** "1-minute", "4-hour", "1-day" — plain names for candle sizes. */
 function frameName(intervalMs: number): string {
@@ -176,6 +183,39 @@ export function useTrader88() {
 
   const [screenInstrument, setScreenInstrument] = useState<ScreenInstrument | null>(null);
   const match = useMemo(() => matchInstrument(instrument, screenInstrument), [instrument, screenInstrument]);
+  /** The last reading of the user's own trading screen (market, candle size, price). */
+  const [screenView, setScreenView] = useState<ScreenView | null>(null);
+  const recordScreen = useCallback((si: ScreenInstrument) => {
+    setScreenInstrument(si);
+    setScreenView({ exchange: si.exchange ?? null, symbol: si.symbol ?? null, intervalSec: parseTimeframe(si.timeframe), price: si.price ?? null, at: Date.now() });
+  }, []);
+  // Browser preview / tests: pretend the user's screen shows a given chart.
+  useEffect(() => {
+    if (!DEMO_MODE) return;
+    const onScreen = (e: Event) => {
+      const d = (e as CustomEvent<ScreenInstrument | null>).detail;
+      (globalThis as { __t88DemoScreen?: unknown }).__t88DemoScreen = d ?? undefined;
+      if (d) recordScreen(d);
+      else { setScreenInstrument(null); setScreenView(null); }
+    };
+    window.addEventListener("t88-demo-screen", onScreen);
+    return () => window.removeEventListener("t88-demo-screen", onScreen);
+  }, [recordScreen]);
+
+  // ── Connected broker (local IBKR connector, market data only) ─────────────
+  const brokerQuery = useQuery({
+    queryKey: ["trader88-broker"],
+    queryFn: async () => parseIbkrSnapshot(await commands.trader88IbkrSnapshot()),
+    enabled: isTauri && !DEMO_MODE,
+    refetchInterval: 15_000,
+    retry: false,
+  });
+  const broker = useMemo(() => {
+    const d = brokerQuery.isError ? null : brokerQuery.data;
+    if (!d?.candles.length) return null;
+    const identity: ChartIdentity = { symbol: d.symbol, exchange: "ibkr", intervalSec: 60, price: d.candles[d.candles.length - 1].close };
+    return { identity, symbol: d.symbol, candles: d.candles };
+  }, [brokerQuery.data, brokerQuery.isError]);
 
   const effectiveFeedStatus: FeedStatus = useMemo(() => {
     if (feedStatus !== "live") return feedStatus;
@@ -221,6 +261,13 @@ export function useTrader88() {
   const levels = useMemo(() => computeLevels(candles.slice(-120), vap), [candles, vap]);
 
   const feedUsable = effectiveFeedStatus === "live" && feedUsableForChart(match);
+
+  /** ADA's own chart, described the same way as the user's screen. */
+  const ada: ChartIdentity = useMemo(
+    () => ({ exchange: COINBASE_EXCHANGE_ID, symbol: settings.productId, intervalSec: intervalMs / 1000, price: candles[candles.length - 1]?.close ?? null }),
+    [settings.productId, intervalMs, candles],
+  );
+  const adaCheck = useMemo(() => compareChart(screenView, ada, "ada", now), [screenView, ada, now]);
 
   // ── Highlights, evidence and speech ───────────────────────────────────────
   const [turns, setTurns] = useState<Turn[]>([]);
@@ -294,8 +341,8 @@ export function useTrader88() {
   );
 
   // Keep the latest context available to async callbacks.
-  const ctxRef = useRef({ candles, levels, vap, pressure, match, feedUsable, instrument, settings, feedStatus: effectiveFeedStatus, intervalMs });
-  ctxRef.current = { candles, levels, vap, pressure, match, feedUsable, instrument, settings, feedStatus: effectiveFeedStatus, intervalMs };
+  const ctxRef = useRef({ candles, levels, vap, pressure, match, feedUsable, instrument, settings, feedStatus: effectiveFeedStatus, intervalMs, screenView, ada, broker });
+  ctxRef.current = { candles, levels, vap, pressure, match, feedUsable, instrument, settings, feedStatus: effectiveFeedStatus, intervalMs, screenView, ada, broker };
 
   const ask = useCallback(
     async (question: string, chartOnly = false) => {
@@ -309,6 +356,24 @@ export function useTrader88() {
       const candle = /\b(candle|bar|candlestick)\b/i.test(q);
       if (!external && !chartOnly && (selected || candle || /\b(buyers?|sellers?|pressure)\b/i.test(q))) {
         const segments: Segment[] = [];
+        // These answers come from ADA's own chart: only when it is the chart on the user's screen.
+        const check = compareChart(data.screenView, data.ada, "ada");
+        const clicked = selected && selectedTime.current !== null;
+        let afterNote: Segment | null = null;
+        if (check.state !== "matched" && !(selected && !clicked)) {
+          if (clicked) {
+            afterNote = sourceNote(`You clicked a candle on ADA's chart (${describeChart(data.ada)}). ${check.state === "mismatch"
+              ? "That isn't the chart on your screen, so this is about ADA's chart only."
+              : "I can't confirm it is the chart on your screen, so this is about ADA's chart only."}`);
+          } else if (check.state === "mismatch") {
+            segments.push(sourceNote(`${adaNote(data.screenView, data.ada, check)} Ask about your screen instead, or switch ADA's chart to match it.`));
+            setTurns(t => [{id, question:q, segments, screenSource:"none", local:true, fallback:false, at:Date.now()}, ...t].slice(0,20) as Turn[]);
+            playSegments(segments);
+            return;
+          } else {
+            segments.push(sourceNote(`${adaNote(data.screenView, data.ada, check)} This answer uses ADA's chart only.`));
+          }
+        }
         const time = selected || (candle && !/\b(latest|current|last)\b/i.test(q) && selectedTime.current !== null)
           ? selectedTime.current : data.candles[data.candles.length - 1]?.time;
         const bar = data.candles.find(b => b.time === time);
@@ -339,11 +404,21 @@ export function useTrader88() {
             text: !data.feedUsable ? "Trade breakdown unavailable for this chart." : detail.note || ("Recorded " + detail.trades.length + " trades. Buyer-initiated volume " +
               detail.buyVolume.toPrecision(4) + ", seller-initiated volume " + detail.sellVolume.toPrecision(4) + ".")});
         }
+        if (afterNote && bar) segments.push(afterNote);
         setTurns(t => [{id, question:q, segments, screenSource:"none", local:true, candleAnswer, fallback:false, at:Date.now()}, ...t].slice(0,20) as Turn[]);
         playSegments(segments);
         return;
       }
-      chartOnly ||= !external && /\b(chart|trend|support|resistance|levels?|candles|momentum|price|market|right now|happening|going on)\b/i.test(q);
+      // Drawing only exists on ADA's chart, so draw requests go there (after the match check below).
+      chartOnly ||= !external && /\b(draw|mark|plot)\b/i.test(q);
+      // "Analyze chart & draw levels" works on ADA's chart: refuse when the user's screen shows another chart.
+      const drawCheck = chartOnly ? compareChart(data.screenView, data.ada, "ada") : null;
+      if (drawCheck?.state === "mismatch") {
+        const segments = [sourceNote(`${adaNote(data.screenView, data.ada, drawCheck)} Switch ADA's chart to match your screen, then try again.`)];
+        setTurns(t => [{ id, question: q, segments, screenSource: "none", local: true, fallback: false, at: Date.now() }, ...t].slice(0, 20) as Turn[]);
+        playSegments(segments);
+        return;
+      }
       if (!chartOnly) setAskState("capturing");
       const shot = chartOnly
         ? { images: [], source: "none" as const }
@@ -368,6 +443,7 @@ export function useTrader88() {
         levels: c.levels,
         hasScreenshot: shot.images.length > 0,
         chartOnly,
+        broker: chartOnly || !c.broker ? null : { symbol: c.broker.symbol, candles: c.broker.candles },
         feed: { usable: !chartOnly && c.feedUsable, statusText, match: c.match, pressure: c.pressure, vap: c.vap },
       });
       try {
@@ -377,14 +453,31 @@ export function useTrader88() {
           setAskState("idle");
           return;
         }
-        let analysis = parseAnalysis(raw ?? "", { candles: c.candles, intervalMs: c.intervalMs, feedUsable: !chartOnly && c.feedUsable, screenshotAttached: shot.images.length > 0 });
-        if (!chartOnly && analysis.screenInstrument) {
-          setScreenInstrument(analysis.screenInstrument);
-          const m = matchInstrument(c.instrument, analysis.screenInstrument);
-          if (m.state === "mismatch" && c.feedUsable) {
-            // The screen shows a different instrument/exchange: re-label any feed claims.
-            analysis = parseAnalysis(raw ?? "", { candles: c.candles, intervalMs: c.intervalMs, feedUsable: false, screenshotAttached: shot.images.length > 0 });
+        const hasShot = shot.images.length > 0;
+        let analysis = parseAnalysis(raw ?? "", { candles: c.candles, intervalMs: c.intervalMs, feedUsable: !chartOnly && c.feedUsable, screenshotAttached: hasShot });
+        if (chartOnly) {
+          if (drawCheck && drawCheck.state !== "matched") {
+            analysis = { ...analysis, segments: [sourceNote(`${adaNote(c.screenView, c.ada, drawCheck)} These drawings are for ADA's chart only.`), ...analysis.segments] };
           }
+        } else {
+          // Check the data sources against what the model just read on the screen.
+          let view = c.screenView;
+          if (hasShot && analysis.screenInstrument) {
+            recordScreen(analysis.screenInstrument);
+            const si = analysis.screenInstrument;
+            view = { exchange: si.exchange ?? null, symbol: si.symbol ?? null, intervalSec: parseTimeframe(si.timeframe), price: si.price ?? null, at: Date.now() };
+          } else if (hasShot) {
+            view = { at: Date.now() }; // looked, but couldn't read what the chart is
+          }
+          const plan = planSources({ screen: view, ada: c.ada, broker: c.broker?.identity ?? null, screenshot: hasShot });
+          if (!plan.useBroker && !plan.useAda && c.feedUsable) {
+            analysis = parseAnalysis(raw ?? "", { candles: c.candles, intervalMs: c.intervalMs, feedUsable: false, screenshotAttached: hasShot });
+          }
+          let segments = analysis.segments;
+          // Highlights are drawn on ADA's chart, so they only make sense when it is the user's chart.
+          if (!plan.useAda) segments = segments.map((seg) => ({ ...seg, highlight: undefined }));
+          if (plan.note) segments = [sourceNote(plan.note), ...segments];
+          analysis = { ...analysis, segments };
         }
         setTurns((t) => [
           { id, question: q, segments: analysis.segments, screenSource: shot.source, fallback: analysis.fallback, at: Date.now(), drawingChart },
@@ -402,10 +495,12 @@ export function useTrader88() {
           const bars = c.candles.slice(-120);
           const start = bars[0].open;
           const end = bars[bars.length - 1].close;
-          const segments: Segment[] = [{
+          const segments: Segment[] = drawCheck && drawCheck.state !== "matched"
+            ? [sourceNote(`${adaNote(c.screenView, c.ada, drawCheck)} These drawings are for ADA's chart only.`)] : [];
+          segments.push({
             id: "chart-move", section: "context", source: "interpretation",
             text: `Across the last ${bars.length} candles, ${c.instrument.symbol} moved from $${fmtPrice(start)} to $${fmtPrice(end)} (${((end / start - 1) * 100).toFixed(2)}%).`,
-          }];
+          });
           for (const level of c.levels.filter(l => l.kind === "range_low" || l.kind === "range_high")) {
             const label = level.kind === "range_low" ? "Range low" : "Range high";
             segments.push({
@@ -418,15 +513,17 @@ export function useTrader88() {
           playSegments(segments);
           return;
         }
+        const noKey = /api key|not configured/i.test(msg);
+        const seen = noKey && !drawingChart ? adaNote(c.screenView, c.ada, compareChart(c.screenView, c.ada, "ada")) : null;
         setTurns((t) => [
-          { id, question: q, segments: [], screenSource: "none", drawingChart, fallback: true, error: /api key|not configured/i.test(msg)
-            ? "For AI questions, open ClickyX tools → Settings → AI Providers and configure a provider. You can ask about a selected candle, buyers vs. sellers, or the trend without a key." : msg, at: Date.now() },
+          { id, question: q, segments: [], screenSource: "none", drawingChart, fallback: true, error: noKey
+            ? `${seen ? "Without an AI provider I can't read your screen. " + seen + " " : ""}For AI questions, open ClickyX tools → Settings → AI Providers and configure a provider. You can ask about a selected candle, buyers vs. sellers, or the trend without a key.` : msg, at: Date.now() },
           ...t,
         ]);
         setAskState("error");
       }
     },
-    [playSegments, stopSpeaking],
+    [playSegments, stopSpeaking, recordScreen],
   );
 
   // ── Voice: in-window hold-to-talk + ClickyX always-on / PTT transcripts ──
@@ -522,6 +619,11 @@ export function useTrader88() {
     latestTrade: tapeRef.current.all().at(-1),
     match,
     screenInstrument,
+    screenView,
+    ada,
+    adaCheck,
+    adaNote: adaNote(screenView, ada, adaCheck),
+    broker: broker?.identity ?? null,
     pressure,
     lastShiftAt,
     trackedAt,

@@ -129,10 +129,10 @@ function CoinbaseChart({ onOpenStocks }: { onOpenStocks(): void }) {
           >
             {DEMO_MODE ? "Simulated trades" : "Live trades"}: {feedLabel[e.feedStatus] ?? e.feedStatus}
           </span>
-          <span className={`t88-pill t88-match-${e.match.state}`} title={e.match.reason} data-testid="t88-match">
-            {e.match.state === "matched"
+          <span className={`t88-pill t88-match-${e.adaCheck.state}`} title={e.adaNote ?? "ADA's chart matches the chart on your screen."} data-testid="t88-match">
+            {e.adaCheck.state === "matched"
               ? "✓ Matches your chart"
-              : e.match.state === "mismatch"
+              : e.adaCheck.state === "mismatch"
                 ? "✗ Doesn't match your chart"
                 : "? Not sure it matches your chart"}
           </span>
@@ -145,7 +145,20 @@ function CoinbaseChart({ onOpenStocks }: { onOpenStocks(): void }) {
       </header>
       <TimeframeDashboard symbol={e.settings.productId} demo={DEMO_MODE} selected={e.settings.granularity}
         onSelect={granularity => e.updateSettings({ granularity })} candles={e.candles}
-        trade={e.feedStatus === "live" ? e.latestTrade : undefined} unavailable={!!e.candlesError} />
+        trade={e.feedStatus === "live" ? e.latestTrade : undefined} unavailable={!!e.candlesError}
+        warning={e.adaCheck.state === "mismatch" ? "Not the chart on your screen" : e.adaCheck.state === "unverified" ? "Not checked against your screen" : undefined} />
+
+      {e.adaCheck.state === "mismatch" && e.match.state !== "mismatch" && (
+        <div className="t88-banner" data-testid="t88-source-warning">
+          {e.adaNote} I'll answer from your screen instead.
+          {e.screenView?.intervalSec && e.screenView.intervalSec !== e.intervalMs / 1000 &&
+            GRANULARITIES.some(([sec]) => sec === e.screenView!.intervalSec) && (
+            <button onClick={() => e.updateSettings({ granularity: e.screenView!.intervalSec! })}>
+              Switch ADA to {GRANULARITIES.find(([sec]) => sec === e.screenView!.intervalSec)![1]}
+            </button>
+          )}
+        </div>
+      )}
 
       {e.match.state === "mismatch" && (
         <div className="t88-banner" data-testid="t88-mismatch">

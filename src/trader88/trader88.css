@@ -133,3 +133,4 @@ button, select, input { font: inherit; color: inherit; }
 .t88-frame-edit { padding-top: 9px; }
 .t88-frame-edit label { display: flex; align-items: center; gap: 3px; color: #e1e9f4; }
 .t88-frame-edit input { accent-color: #62acf8; }
+.t88-frame-warning {color:#ffcf82;font-size:12px}

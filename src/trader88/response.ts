@@ -81,8 +81,12 @@ function parseScreenInstrument(v: unknown): ScreenInstrument | null {
   if (!v || typeof v !== "object") return null;
   const o = v as Record<string, unknown>;
   const s = (x: unknown) => (typeof x === "string" && x.trim() ? x.trim() : null);
-  const out = { exchange: s(o.exchange), symbol: s(o.symbol), timeframe: s(o.timeframe) };
-  return out.exchange || out.symbol || out.timeframe ? out : null;
+  const n = (x: unknown) => {
+    const v = typeof x === "string" ? Number(x.replace(/[$,\s]/g, "")) : typeof x === "number" ? x : NaN;
+    return Number.isFinite(v) && v > 0 ? v : null;
+  };
+  const out = { exchange: s(o.exchange), symbol: s(o.symbol), timeframe: s(o.timeframe) ?? (typeof o.timeframe === "number" ? String(o.timeframe) : null), price: n(o.price) ?? undefined };
+  return out.exchange || out.symbol || out.timeframe || out.price ? out : null;
 }
 
 export function validateHighlight(v: unknown, ctx: ParseContext): Highlight | undefined {

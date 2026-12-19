@@ -45,6 +45,8 @@ export interface ScreenInstrument {
   exchange?: string | null;
   symbol?: string | null;
   timeframe?: string | null;
+  /** Last price visible on the user's chart, if readable. */
+  price?: number | null;
 }
 
 export type FeedStatus =

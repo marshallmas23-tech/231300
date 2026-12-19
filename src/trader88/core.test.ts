@@ -274,7 +274,8 @@ describe("prompt + response contract", () => {
       feed: { usable: false, statusText: "off", match: { state: "unverified", reason: "" }, pressure: null, vap: [] },
     });
     const lesson = parseAnalysis(mockTrader88Analysis(prompt), { candles: cs, intervalMs: MIN, feedUsable: false, screenshotAttached: true });
-    expect(lesson.screenInstrument).toBeNull();
+    // The simulated screen is the practice chart itself — never another market.
+    expect(lesson.screenInstrument).toMatchObject({ symbol: "ETH-USD" });
     expect(lesson.segments[0].highlight).toMatchObject({ kind: "candle", time: cs[28].time });
     expect(lesson.segments[2].text).toContain("wicks");
     expect(lesson.segments[3].highlight).toMatchObject({ kind: "candle", time: cs[29].time });

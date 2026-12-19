@@ -37,20 +37,9 @@ test.describe("ADA Trader window", () => {
 
   test("voice question → synchronized explanation, chart highlight and clickable evidence", async ({ page }) => {
     await page.waitForTimeout(3000); // let the feed collect some trades
-    // Chart-only questions answer from ADA Trader's own chart (no screenshot).
+    // Questions look at the user's screen first (priority: broker → screen → ADA chart).
     await page.getByTestId("t88-input").fill("What's happening on this chart?");
     await page.getByTestId("t88-input").press("Enter");
-    const chartTurn = page.locator(".t88-explain > .t88-turn").first();
-    await expect(chartTurn.getByTestId("t88-segment").first()).toBeVisible({ timeout: 20_000 });
-    const chartSources = await chartTurn.getByTestId("t88-segment").evaluateAll((els) => els.map((e) => e.getAttribute("data-source")));
-    expect(chartSources).not.toContain("screen");
-    await page.locator(".t88-mic-speaking, .t88-mic-idle").first().waitFor();
-    if (await page.locator(".t88-mic-speaking").count()) await page.getByTestId("t88-mic").dispatchEvent("pointerdown", { isPrimary: true, button: 0 });
-
-    // Questions about the screen look at the user's trading app.
-    await page.getByTestId("t88-input").fill("What's happening on my screen?");
-    await page.getByTestId("t88-input").press("Enter");
-    await expect(page.locator(".t88-explain > .t88-turn").first().locator(".t88-q")).toContainText("my screen", { timeout: 20_000 });
 
     const segs = page.locator(".t88-explain > .t88-turn").first().getByTestId("t88-segment");
     await expect(segs.first()).toBeVisible({ timeout: 20_000 });
@@ -139,6 +128,36 @@ test.describe("ADA Trader window", () => {
     const sources = await latest.getByTestId("t88-segment").evaluateAll((els) => els.map((e) => e.getAttribute("data-source")));
     expect(sources).toContain("screen");
     expect(sources).not.toContain("feed");
+  });
+});
+
+test.describe("ADA Trader data sources", () => {
+  test("an AAPL 5-minute screen is never answered with ADA's Bitcoin 1-minute chart", async ({ page }) => {
+    await page.goto("/trader88.html");
+    await expect(page.getByTestId("t88-feed-status")).toContainText("On", { timeout: 20_000 });
+    await page.waitForTimeout(2000);
+    // Simulate the user's trading app showing Apple stock on 5-minute candles.
+    await page.evaluate(() => window.dispatchEvent(new CustomEvent("t88-demo-screen", {
+      detail: { exchange: "IBKR", symbol: "AAPL", timeframe: "5m", price: 190.12 },
+    })));
+    await expect(page.getByTestId("t88-match")).toContainText("Doesn't match your chart");
+    await expect(page.getByTestId("t88-frames-warning")).toContainText("Not the chart on your screen");
+
+    // Typed question: warns and answers from the screen, with nothing drawn on ADA's chart.
+    await page.getByTestId("t88-input").fill("What's happening on this chart?");
+    await page.getByTestId("t88-input").press("Enter");
+    const turn = page.locator(".t88-explain > .t88-turn").first();
+    await expect(turn.getByTestId("t88-segment").first()).toContainText("Your screen shows AAPL, 5-minute candles", { timeout: 20_000 });
+    await expect(turn.getByTestId("t88-segment").first()).toContainText("won't use ADA's chart");
+    await expect(turn.locator(".t88-seg-hl")).toHaveCount(0);
+    expect(await turn.getByTestId("t88-segment").evaluateAll((els) => els.map((e) => e.getAttribute("data-source")))).not.toContain("feed");
+
+    // Candle answers and drawings from ADA's chart are refused.
+    await page.getByTestId("t88-input").fill("What did the latest candle do?");
+    await page.getByTestId("t88-input").press("Enter");
+    await expect(page.locator(".t88-explain > .t88-turn").first()).toContainText("Ask about your screen instead", { timeout: 10_000 });
+    await page.getByRole("button", { name: /Analyze chart/ }).click();
+    await expect(page.locator(".t88-explain > .t88-turn").first()).toContainText("Switch ADA's chart to match your screen", { timeout: 10_000 });
   });
 });
 

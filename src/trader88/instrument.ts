@@ -74,6 +74,17 @@ export function normalizeSymbol(raw: string | null | undefined): string | null {
   return `${base}-${quote}${perp ? "-PERP" : ""}`;
 }
 
+/** Canonical market name: "BTC-USD" for pairs, "AAPL" for stocks. */
+export function tickerOf(raw: string | null | undefined): string | null {
+  const pair = normalizeSymbol(raw);
+  if (pair) return pair;
+  if (!raw) return null;
+  let s = raw.trim().toUpperCase();
+  if (s.includes(":")) s = s.slice(s.lastIndexOf(":") + 1);
+  s = s.replace(/\s+/g, "");
+  return /^[A-Z][A-Z0-9.]{0,9}$/.test(s) ? s : null;
+}
+
 /**
  * Compare what the user's chart shows with the instrument ADA Trader's feed
  * is subscribed to.
@@ -83,9 +94,9 @@ export function normalizeSymbol(raw: string | null | undefined): string | null {
  */
 export function matchInstrument(feed: Instrument, screen: ScreenInstrument | null): MatchResult {
   const sx = normalizeExchange(screen?.exchange ?? null);
-  const ss = normalizeSymbol(screen?.symbol ?? null);
+  const ss = tickerOf(screen?.symbol ?? null);
   const fx = normalizeExchange(feed.exchange);
-  const fs = normalizeSymbol(feed.symbol);
+  const fs = tickerOf(feed.symbol);
 
   if (ss && fs && ss !== fs) {
     return { state: "mismatch", reason: `Your chart shows ${ss}, but ADA Trader is watching ${fs}.` };
@@ -106,7 +117,7 @@ export function matchInstrument(feed: Instrument, screen: ScreenInstrument | nul
 
 function titleCase(s: string | null): string {
   if (!s) return "";
-  return s === "binanceus" ? "Binance.US" : s === "okx" || s === "cme" ? s.toUpperCase() : s[0].toUpperCase() + s.slice(1);
+  return s === "binanceus" ? "Binance.US" : s === "okx" || s === "cme" || s === "ibkr" ? s.toUpperCase() : s[0].toUpperCase() + s.slice(1);
 }
 
 /** Feed measurements may be presented as describing the chart only when matched/unverified. */
