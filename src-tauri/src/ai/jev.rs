@@ -454,31 +454,34 @@ pub fn declassify_jev_error(msg: &str) -> String {
     // Never echo bearer tokens or sk-* fragments.
     let mut out = msg.to_string();
     for prefix in ["sk-ant-", "sk-", "xox", "Bearer "] {
-        while let Some(idx) = out.find(prefix) {
-            let end = out[idx..]
+        // Scan forward from just past each replacement. Searching from the
+        // start again finds the kept prefix ("sk-ant-[redacted]") forever.
+        let mut from = 0;
+        while let Some(rel) = out[from..].find(prefix) {
+            let idx = from + rel;
+            let tail = idx + prefix.len();
+            let mut end = out[tail..]
                 .find(|c: char| c.is_whitespace() || c == '"' || c == '\'')
-                .map(|e| idx + e)
-                .unwrap_or(out.len());
-            // Keep the prefix kind, drop the secret tail.
-            let keep = if prefix == "Bearer " {
-                "Bearer "
-            } else {
-                prefix
-            };
-            out.replace_range(idx..end.min(idx + 64), &format!("{keep}[redacted]"));
-            if out.len() > 2048 {
+                .map(|e| tail + e)
+                .unwrap_or(out.len())
+                .min(idx + 64);
+            while !out.is_char_boundary(end) {
+                end -= 1;
+            }
+            let replacement = format!("{prefix}[redacted]");
+            out.replace_range(idx..end, &replacement);
+            from = idx + replacement.len();
+            if from >= out.len() {
                 break;
             }
         }
-        if out.len() > 4096 {
-            out.truncate(4096);
-        }
     }
+    truncate_on_char(&mut out, 4096);
     // S-MIN-12: generic api_key-adjacent values (non-sk key formats can
     // otherwise echo into bridge/UI errors via `key=...` / `"api_key":"..."`).
     for (pat, rep) in [
         (
-            r#"(?i)(api[_-]?key\s*[:=]\s*["']?)([^"'\s,};&\]]{2,})"#,
+            r#"(?i)(api[_-]?key["']?\s*[:=]\s*["']?)([^"'\s,};&\]]{2,})"#,
             "${1}[redacted]",
         ),
         (
@@ -490,10 +493,19 @@ pub fn declassify_jev_error(msg: &str) -> String {
             out = re.replace_all(&out, rep).into_owned();
         }
     }
-    if out.len() > 4096 {
-        out.truncate(4096);
-    }
+    truncate_on_char(&mut out, 4096);
     out
+}
+
+/// `String::truncate` panics mid-character; back off to a char boundary.
+fn truncate_on_char(s: &mut String, max: usize) {
+    if s.len() > max {
+        let mut cut = max;
+        while !s.is_char_boundary(cut) {
+            cut -= 1;
+        }
+        s.truncate(cut);
+    }
 }
 
 fn map_status(status: reqwest::StatusCode, body: &str) -> AiError {
@@ -875,6 +887,18 @@ mod tests {
         assert!(!out.contains("hunter2-secret"), "leaked: {out}");
         assert!(!out.contains("abcdefgh1234"), "leaked: {out}");
         assert!(out.contains("[redacted]"));
+    }
+
+    #[test]
+    fn test_declassify_terminates_and_handles_unicode() {
+        let msg = format!(
+            "sk-ant-é{} sk-abc xoxb-1 Bearer t {}",
+            "é".repeat(40),
+            "ü".repeat(3000)
+        );
+        let out = declassify_jev_error(&msg);
+        assert!(out.matches("[redacted]").count() >= 4, "{out}");
+        assert!(out.len() <= 4096);
     }
 
     #[test]
