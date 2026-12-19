@@ -1,9 +1,9 @@
 name: CI/CD
 on:
   push:
-    branches: [master]
+    branches: [main, master]
   pull_request:
-    branches: [master]
+    branches: [main, master]
   # Manual fast-path: skip already-green jobs to save runner minutes.
   # e.g. gh workflow run "CI/CD" --ref master -f skip-check=true -f skip-linux=true
   workflow_dispatch:
@@ -105,7 +105,7 @@ jobs:
       - name: Run Playwright E2E (app/chat/settings/jarvis-mocked)
         run: |
           npx playwright install --with-deps chromium
-          npx playwright test e2e/app.spec.ts e2e/chat.spec.ts e2e/settings.spec.ts e2e/jarvis.spec.ts
+          npx playwright test e2e/app.spec.ts e2e/chat.spec.ts e2e/settings.spec.ts e2e/jarvis.spec.ts e2e/trader88.spec.ts
         env:
           CI: true
       # NOTE: e2e/visual.spec.ts runs manually only until pixel baselines are
