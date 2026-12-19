@@ -39,6 +39,7 @@ export interface Turn {
   drawingChart?: string;
   /** Built locally from trade data (no AI, no screenshot). */
   local?: boolean;
+  candleAnswer?: boolean;
   at: number;
 }
 
@@ -219,12 +220,19 @@ export function useTrader88() {
   const [activeSegmentId, setActiveSegmentId] = useState<string | null>(null);
   const [activeHighlight, setActiveHighlight] = useState<Highlight | null>(null);
   const [evidence, setEvidence] = useState<Evidence | null>(null);
+  const selectedTime = useRef<number | null>(null);
+  useEffect(() => {
+    selectedTime.current = null;
+    setEvidence(null);
+    setActiveHighlight(null);
+  }, [settings.productId, intervalMs]);
   const speechRef = useRef<SpeechHandle | null>(null);
   const turnId = useRef(0);
   const speaker = useMemo(() => makeTtsSpeaker((t) => commands.speakText(t)), []);
 
   const inspect = useCallback(
     (h: Highlight) => {
+      selectedTime.current = h.kind === "candle" ? h.time : null;
       setActiveHighlight(h);
       setEvidence(
         collectEvidence(h, {
@@ -287,6 +295,44 @@ export function useTrader88() {
       if (!q) return;
       stopSpeaking();
       const id = ++turnId.current;
+      const data = ctxRef.current;
+      const external = /\b(screen|broker|window|desktop|account|ibkr|trader workstation)\b/i.test(q);
+      const selected = /\b(highlighted|selected|clicked|marked|this candle|that candle)\b/i.test(q);
+      const candle = /\b(candle|bar|candlestick)\b/i.test(q);
+      if (!external && !chartOnly && (selected || candle || /\b(buyers?|sellers?|pressure)\b/i.test(q))) {
+        const segments: Segment[] = [];
+        const time = selected || (candle && !/\b(latest|current|last)\b/i.test(q) && selectedTime.current !== null)
+          ? selectedTime.current : data.candles[data.candles.length - 1]?.time;
+        const bar = data.candles.find(b => b.time === time);
+        const candleAnswer = selected || candle;
+        if (!candleAnswer) {
+          segments.push(...explainPressure(data.pressure, data.instrument.symbol, data.candles, data.intervalMs, false));
+        } else if (!bar) {
+          segments.push({ id:"select", source:"interpretation", section:"context",
+            text: selected ? "Click a candle on this chart, then ask again." : "Waiting for chart candles. Check the market connection and try again." });
+        } else {
+          const highlight: Highlight = {kind:"candle",time:bar.time};
+          const detail = collectEvidence(highlight,{tape:tapeRef.current,candles:data.candles,
+            intervalMs:data.intervalMs,feedUsable:data.feedUsable,feedSince:feedSinceRef.current});
+          const change = bar.close - bar.open;
+          const move = change > 0 ? "rose" : change < 0 ? "fell" : "was flat";
+          const live = bar.time + data.intervalMs > Date.now();
+          const stamp = new Date(bar.time).toLocaleTimeString([], {hour:"numeric",minute:"2-digit"});
+          segments.push({id:"candle",source:"feed",section:"context",highlight,
+            text: data.instrument.symbol + " at " + stamp + " (" + data.intervalMs/60000 + " min) " + move +
+              (bar.open ? " " + Math.abs(change/bar.open*100).toFixed(2) + "%" : "") +
+              ". Open " + bar.open + ", high " + bar.high + ", low " + bar.low +
+              (live ? ", latest " : ", close ") + bar.close + ". Volume " + bar.volume.toLocaleString(undefined,{maximumSignificantDigits:6}) +
+              (live ? ". This candle is still forming." : ".")});
+          segments.push({id:"trades",section:"observations",source:"feed",
+            text: !data.feedUsable ? "Trade breakdown unavailable for this chart." : detail.note || ("Recorded " + detail.trades.length + " trades. Buyer-initiated volume " +
+              detail.buyVolume.toPrecision(4) + ", seller-initiated volume " + detail.sellVolume.toPrecision(4) + ".")});
+        }
+        setTurns(t => [{id, question:q, segments, screenSource:"none", local:true, candleAnswer, fallback:false, at:Date.now()}, ...t].slice(0,20) as Turn[]);
+        playSegments(segments);
+        return;
+      }
+      chartOnly ||= !external && /\b(chart|trend|support|resistance|levels?|candles|momentum|price|market|right now|happening|going on)\b/i.test(q);
       if (!chartOnly) setAskState("capturing");
       const shot = chartOnly
         ? { images: [], source: "none" as const }
@@ -341,7 +387,7 @@ export function useTrader88() {
           setAskState("idle");
           return;
         }
-        if (drawingChart && /api key.*not configured/i.test(msg) && c.candles.length) {
+        if (drawingChart && c.candles.length) {
           const bars = c.candles.slice(-120);
           const start = bars[0].open;
           const end = bars[bars.length - 1].close;
@@ -362,7 +408,8 @@ export function useTrader88() {
           return;
         }
         setTurns((t) => [
-          { id, question: q, segments: [], screenSource: shot.source, drawingChart, fallback: true, error: msg, at: Date.now() },
+          { id, question: q, segments: [], screenSource: "none", drawingChart, fallback: true, error: /api key|not configured/i.test(msg)
+            ? "For AI questions, open ClickyX tools → Settings → AI Providers and configure a provider. You can ask about a selected candle, buyers vs. sellers, or the trend without a key." : msg, at: Date.now() },
           ...t,
         ]);
         setAskState("error");
@@ -390,9 +437,7 @@ export function useTrader88() {
     try {
       const text = await commands.stopRecording();
       if (!text?.trim()) throw new Error("No speech recognized. Hold the button while speaking and try again.");
-      const chartOnly = /\b(chart|trend|support|resistance|levels|candles?|momentum)\b/i.test(text)
-        && !/\b(screen|broker|window|desktop)\b/i.test(text);
-      await ask(text, chartOnly);
+      await ask(text);
     } catch (error) {
       setAskState("error");
       setTurns(t => [{ id: ++turnId.current, question: "Voice question", segments: [], screenSource: "none", fallback: true, error: `Voice transcription failed: ${String(error)}`, at: Date.now() }, ...t].slice(0, 20) as Turn[]);
@@ -426,6 +471,7 @@ export function useTrader88() {
   }, [pressure]);
 
   const explainMeter = useCallback(() => {
+    selectedTime.current = null;
     const segs = explainPressure(pressure, instrument.symbol, candles, intervalMs, false);
     const zone = segs.find((s) => s.highlight)?.highlight;
     setEvidence({

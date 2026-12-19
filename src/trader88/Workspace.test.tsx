@@ -27,3 +27,20 @@ it("keeps preview local until asked and clears the returned annotation on exit",
     expect(draw).toHaveBeenLastCalledWith(42,null);
   } finally {view.unmount();vi.restoreAllMocks();}
 });
+
+it("expands and restores ClickyX without replacing the panel or widening Screen guide",()=>{
+  const displays=vi.spyOn(commands,"traderDisplays").mockResolvedValue([42]);
+  const client=new QueryClient();
+  const view=render(<QueryClientProvider client={client}><Workspace>Chart</Workspace></QueryClientProvider>);
+  try {
+    fireEvent.click(view.getByText("ClickyX tools"));
+    const panel=view.getByRole("complementary");
+    expect(panel.dataset.size).toBe("wide");
+    fireEvent.click(view.getByText("Expand panel"));
+    expect(panel.dataset.size).toBe("full");
+    fireEvent.click(view.getByText("Restore panel"));
+    expect(panel.dataset.size).toBe("wide");
+    fireEvent.click(view.getByText("Screen guide"));
+    expect(panel.dataset.size).toBe("guide");
+  } finally {view.unmount();client.clear();displays.mockRestore();}
+});

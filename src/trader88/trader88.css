@@ -64,7 +64,8 @@ button, select, input { font: inherit; color: inherit; }
 .t88-mic-listening { background: #da3633; }
 .t88-mic-thinking, .t88-mic-capturing { background: #30363d; cursor: progress; }
 .t88-mic-speaking { background: #8957e5; }
-.t88-ask form input { width: 100%; box-sizing: border-box; background: #0d1117; border: 1px solid #30363d; border-radius: 6px; padding: 6px 8px; }
+.t88-ask form {display:flex;gap:5px}
+.t88-ask form input { min-width:0; width: 100%; box-sizing: border-box; background: #0d1117; border: 1px solid #30363d; border-radius: 6px; padding: 6px 8px; }
 .t88-toggles { display: grid; grid-template-columns: 1fr; gap: 3px; font-size: 11px; color: #8b949e; }
 .t88-toggles label { display: flex; gap: 5px; align-items: center; white-space: nowrap; }
 .t88-toggles input { margin: 0; }

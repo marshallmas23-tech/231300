@@ -6,20 +6,32 @@ import {toDataUrl} from "./screenTracker";
 import {point,readGuide,type Mark} from "./guide";
 import {GuideMark} from "./GuideMark";
 import "./workspace.css";
+import type {AskState} from "./useTrader88";
+import {AdaOrb,OrbStatus,useOrbStatus} from "./AdaOrb";
 
 const Tools=lazy(()=>import("../App"));
 
 export function Workspace({children}:{children:ReactNode}) {
   const [panel,setPanel]=useState<"guide"|"tools"|null>(null);
+  const [expanded,setExpanded]=useState(false);
+  const [chartState,setChartState]=useState<AskState>("idle");
+  const [guideState,setGuideState]=useState<AskState>("idle");
   return <div className="t88-workspace">
     <nav aria-label="Desktop tools" className="t88-strip">
+      <AdaOrb state={guideState==="idle" ? chartState : guideState} caption/>
       <button aria-pressed={panel==="guide"} onClick={()=>setPanel(panel==="guide"?null:"guide")}>Screen guide</button>
       <button aria-pressed={panel==="tools"} onClick={()=>setPanel(panel==="tools"?null:"tools")}>ClickyX tools</button>
+      {panel==="tools" && (
+        <button aria-controls="ada-tools-panel" onClick={()=>setExpanded(value=>!value)}>
+          {expanded ? "Restore panel" : "Expand panel"}
+        </button>
+      )}
       {panel && <button onClick={()=>setPanel(null)}>Close panel</button>}
     </nav>
-    {children}
-    {panel && <aside className="t88-dock">
-      {panel==="guide" ? <Guide/> : <>
+    <OrbStatus.Provider value={setChartState}>{children}</OrbStatus.Provider>
+    {panel && <aside id="ada-tools-panel" className="t88-dock"
+      data-size={panel==="tools" ? (expanded ? "full" : "wide") : "guide"}>
+      {panel==="guide" ? <OrbStatus.Provider value={setGuideState}><Guide/></OrbStatus.Provider> : <>
         <div className="t88-notice">General tools can control your desktop. Use Screen guide for read-only broker help.</div>
         <Suspense fallback="Loading tools…"><Tools embedded/></Suspense>
       </>}
@@ -53,6 +65,7 @@ function Preview({id}:{id:number}){
   const [question,ask]=useState("Where is my watchlist?");
   const [pending,wait]=useState(false);
   const [reading,read]=useState(false);
+  useOrbStatus(reading ? "speaking" : pending ? "thinking" : "idle");
   useEffect(()=>{
     if(!answer || !reading) return;
     const controller=new AbortController();

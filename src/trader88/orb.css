@@ -1,0 +1,43 @@
+.ada-companion {
+  --light:#61eeff; --rim:#7564ff; --speed:12s;
+  display:flex;align-items:center;gap:11px;pointer-events:none;
+}
+.ada-companion[data-mood=listening] {--light:#6affca;--rim:#00aaca;--speed:3s}
+.ada-companion[data-mood=thinking] {--light:#deabff;--rim:#7050ff;--speed:1.6s}
+.ada-companion[data-mood=speaking] {--light:#7efaff;--rim:#178cff;--speed:4s}
+.ada-companion[data-mood=error] {--light:#ffd27b;--rim:#ff7a54}
+.ada-caption {display:grid;line-height:1.25;font:12px/1.3 system-ui;color:var(--light);min-width:104px}
+.ada-caption strong {letter-spacing:2px;font-size:13px;color:#f1f7ff}
+.ada-orb {position:relative;width:52px;aspect-ratio:1;isolation:isolate}
+.ada-ring,.ada-lens,.ada-lens:before {position:absolute;border-radius:50%}
+.ada-ring {
+  inset:0;background:conic-gradient(transparent 3%,var(--light) 19%, transparent 20% 30%, var(--rim) 48%,transparent 49% 52%,var(--light) 70%,transparent 71% 84%,var(--rim) 98%,transparent);
+  mask:radial-gradient(transparent 65%,black 66%);
+  animation:ada-orbit var(--speed) linear infinite;
+}
+.ada-lens {
+  inset:8%;overflow:hidden;border:1px solid var(--light);
+  background:radial-gradient(ellipse at 50% 44%,#051226 32%,#102351 55%,var(--rim) 77%,var(--light));
+  box-shadow:inset 0 2px 6px var(--light),inset 0 -3px 6px var(--rim),0 0 14px color-mix(in srgb,var(--rim) 55%,transparent);
+}
+.ada-lens:before {content:"";top:4%;left:17%;width:60%;height:33%;transform:rotate(-13deg);background:linear-gradient(#ffffff7a,transparent 80%)}
+.ada-face {position:absolute;inset:0;color:var(--light);animation:ada-look 8s ease-in-out infinite}
+.ada-eyes {position:absolute;inset:34% 25% 43%;display:flex;justify-content:space-between;animation:ada-blink 5s infinite}
+.ada-eyes i,.ada-wave i {background:#edffff;border-radius:9px;box-shadow:0 0 4px 1px currentColor,0 0 8px currentColor;width:22%}
+.ada-mouth {position:absolute;left:37%;width:26%;top:59%;height:13%;border-bottom:2px solid currentColor;border-radius:0 0 50% 50%}
+[data-mood=error] .ada-mouth {transform:rotate(180deg) translateY(-3px)}
+[data-mood=thinking] .ada-face {animation:ada-think 2s ease-in-out infinite alternate}
+[data-mood=thinking] .ada-mouth {width:15%;left:43%;border-radius:0}
+[data-mood=listening] .ada-eyes {inset:29% 23% 42%}
+[data-mood=listening] .ada-ring {animation:ada-orbit 3s linear infinite,ada-pulse 1s ease-in-out infinite alternate}
+.ada-wave {position:absolute;inset:64% 32% 20%;display:flex;align-items:center;justify-content:space-between}
+.ada-wave i {height:100%;width:10%;animation:ada-talk .28s ease-in-out infinite alternate}
+.ada-wave i:nth-child(even) {animation-delay:-.2s;animation-duration:.18s}
+.ada-wave i:first-child,.ada-wave i:last-child {height:55%;animation-delay:-.12s}
+@keyframes ada-orbit {to {transform:rotate(360deg)}}
+@keyframes ada-blink {0%,43%,47%,92%,96%,100% {transform:scaleY(1)} 45%,94% {transform:scaleY(.09)}}
+@keyframes ada-look {0%,25%,50%,100% {transform:translate(0)} 31%,43% {transform:translate(6%,2%)} 73%,81% {transform:translate(-5%,-2%)}}
+@keyframes ada-think {from {transform:translate(-6%,-6%)} to {transform:translate(7%,-6%)}}
+@keyframes ada-pulse {to {scale:1.13;opacity:.45}}
+@keyframes ada-talk {to {transform:scaleY(.2)}}
+@media(prefers-reduced-motion:reduce){.ada-companion *,.pet-sprite:has(.ada-orb){animation:none!important}}

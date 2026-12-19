@@ -183,13 +183,13 @@ function TurnView({
         )}
       </div>
       <div className="t88-turn-meta">
-        {DEMO_MODE ? "Practice answer based on simulated data." : turn.local && turn.drawingChart
+        {DEMO_MODE ? "Practice answer based on simulated data." : turn.local && (turn.drawingChart || turn.candleAnswer)
           ? "Calculated locally from chart candles."
           : turn.local
           ? "Based on live trades only."
           : turn.drawingChart
             ? "ADA Trader chart"
-            : turn.screenSource === "tracked"
+            : turn.error ? "Question could not be processed." : turn.screenSource === "tracked"
             ? "I looked at your trading app."
             : turn.screenSource === "screens"
               ? "I looked at your whole screen."

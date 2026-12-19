@@ -1,10 +1,10 @@
 .t88-workspace {height:100%;display:flex;flex-direction:column;position:relative;background:#0b0f14;color:#e6edf3}
 .t88-workspace>.t88-app {flex:1;min-height:0}
-.t88-strip {height:42px;flex:none;display:flex;gap:8px;align-items:center;padding:0 14px;background:#111923;border-bottom:1px solid #293746;box-sizing:border-box}
+.t88-strip {height:64px;flex:none;display:flex;gap:8px;align-items:center;padding:0 14px;background:#111923;border-bottom:1px solid #293746;box-sizing:border-box}
 .t88-strip button,.t88-guide :is(button,select,input) {background:#172534;border:1px solid #354657;border-radius:6px;padding:5px 10px;color:#e6edf3;cursor:pointer;font:13px system-ui}
 .t88-strip button[aria-pressed=true],.t88-guide button:hover {background:#154543;border-color:#26c5aa}
-.t88-strip button:last-child {margin-left:auto}
-.t88-dock {display:flex;flex-direction:column;position:absolute;right:0;bottom:0;top:42px;width:min(430px,100%);background:#10171f;z-index:100;box-shadow:-8px 4px 32px #0008;border-left:1px solid #354657;overflow:hidden}
+.t88-strip button:nth-of-type(2) {margin-left:auto}
+.t88-dock {display:flex;flex-direction:column;position:absolute;right:0;bottom:0;top:64px;width:min(430px,100%);background:#10171f;z-index:100;box-shadow:-8px 4px 32px #0008;border-left:1px solid #354657;overflow:hidden}
 .t88-dock .app-container {min-height:0;flex:1;color:var(--text-primary)}
 .t88-notice {padding:8px 14px;color:#ffcf82;font-size:12px}
 .t88-guide {padding:18px;overflow:auto;line-height:1.5}
@@ -17,3 +17,16 @@
 .t88-guide [role=alert] {color:#ffc880}
 .t88-guide [role=status] {color:#65edce}
 .t88-guide button:disabled {opacity:.65;cursor:wait}
+
+/* Keep the navigation and settings independently scrollable at any window height. */
+.t88-dock[data-size=wide] {width:min(780px,100%);box-sizing:border-box}
+.t88-dock[data-size=full] {width:100%;box-sizing:border-box}
+.t88-dock .tab-content:has(.settings-layout) {min-height:0;overflow:hidden;padding:0}
+.t88-dock .tab-transition:has(.settings-layout) {height:100%;min-height:0}
+.t88-dock .settings-layout {box-sizing:border-box;border-radius:0}
+.t88-dock .settings-sidebar {flex:0 0 192px;box-sizing:border-box;min-height:0}
+.t88-dock .settings-main-area {min-width:0;min-height:0;padding:16px}
+.t88-dock .settings-content-wrapper {max-width:960px;overflow-wrap:anywhere}
+.t88-dock .settings-nav-btn-label {white-space:normal;text-align:left}
+.t88-dock .voice-discovery-header {flex-wrap:wrap}
+.t88-dock .settings-main-area :is(select,input,textarea) {max-width:100%;box-sizing:border-box}

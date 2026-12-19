@@ -39,13 +39,39 @@ it("draws candle-derived range levels when the configured model has no API key",
   const hook = renderHook(useTrader88, { wrapper: ({ children }: PropsWithChildren) =>
     <QueryClientProvider client={client}>{children}</QueryClientProvider> });
   try {
-    await act(async () => { await hook.result.current.ask("Draw chart levels", true); });
+    await act(async () => { await hook.result.current.ask("Draw chart levels"); });
     const turn = hook.result.current.turns[0];
     expect(turn).toMatchObject({ local: true, drawingChart: "BTC-USD:60000" });
     expect(turn.segments.map(s => s.highlight).filter(Boolean)).toEqual(expect.arrayContaining([
       expect.objectContaining({ kind: "level", price: 98 }),
       expect.objectContaining({ kind: "level", price: 105 }),
     ]));
+  } finally {
+    hook.unmount();
+    model.mockRestore();
+    client.clear();
+  }
+});
+
+it("answers the selected historical candle instead of the newest one without a provider or screenshot", async () => {
+  const client = new QueryClient();
+  const time = Math.floor(Date.now()/60000)*60000-3600000;
+  const bar = {time,open:100,close:102,high:105,low:98,volume:4,buyVolume:0,sellVolume:0};
+  client.setQueryData(["trader88-candles","BTC-USD",60,DEMO_MODE],[bar,{...bar,time:time+60000,close:99}]);
+  const model = vi.spyOn(commands,"trader88Analyze").mockRejectedValue(new Error("Anthropic API key not configured"));
+  const hook=renderHook(useTrader88,{wrapper:({children}:PropsWithChildren)=>
+    <QueryClientProvider client={client}>{children}</QueryClientProvider>});
+  try {
+    const question="what happened at the highlighted candle";
+    await act(async()=>hook.result.current.ask(question));
+    expect(hook.result.current.turns[0].segments[0].text).toContain("Click a candle");
+    act(()=>hook.result.current.inspect({kind:"candle",time}));
+    await act(async()=>hook.result.current.ask(question));
+    const answer=hook.result.current.turns[0];
+    expect(answer).toMatchObject({local:true,screenSource:"none",candleAnswer:true});
+    expect(answer.segments[0].text).toContain("rose 2.00%");
+    expect(answer.segments[0].highlight).toEqual({kind:"candle",time});
+    expect(model).not.toHaveBeenCalled();
   } finally {
     hook.unmount();
     model.mockRestore();

@@ -1,3 +1,4 @@
+import { AdaOrb } from "../trader88/AdaOrb";
 import { useEffect, useRef, useState, useCallback, memo, Component, ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { listen } from "../bindings";
@@ -172,12 +173,7 @@ const PetLayer = memo(function PetLayer({
   return (
     <>
       <div className="pet-sprite" style={{ left: pos.x, top: pos.y - 30 }}>
-        <svg width="32" height="32" viewBox="0 0 32 32">
-          <circle cx="16" cy="16" r="14" fill={withAlpha(accent, 0.35)} stroke={accent} strokeWidth="1.5" />
-          <circle cx="12" cy="13" r="2" fill="#fff" />
-          <circle cx="20" cy="13" r="2" fill="#fff" />
-          <path d="M12 20 Q16 24 20 20" fill="none" stroke={accent} strokeWidth="1.5" strokeLinecap="round" />
-        </svg>
+        <AdaOrb state={processing ? "thinking" : waveformActive ? "listening" : "idle"}/>
       </div>
       {processing && (
         <div className="processing-indicator" style={{ left: pos.x + 20, top: pos.y - 20 }}>

@@ -4,6 +4,7 @@
  * the assistant highlights while it explains — plus clickable evidence and the
  * pressure meter. Analysis only: no order entry exists anywhere in this UI.
  */
+import { useOrbStatus } from "./AdaOrb";
 import { Workspace } from "./Workspace";
 import { useMemo, useRef, useState } from "react";
 import { Chart, hlKey, IndicatorLegend } from "./components/Chart";
@@ -39,6 +40,7 @@ export default function TraderApp() {
 
 function CoinbaseChart({ onOpenStocks }: { onOpenStocks(): void }) {
   const e = useTrader88();
+  useOrbStatus(e.askState);
   const pendingRecording = useRef<Promise<boolean> | null>(null);
   function releaseMicrophone() {
     const started = pendingRecording.current;
@@ -227,6 +229,7 @@ function CoinbaseChart({ onOpenStocks }: { onOpenStocks(): void }) {
             <form
               onSubmit={(ev) => {
                 ev.preventDefault();
+                if (!text.trim() || busy) return;
                 void e.ask(text);
                 setText("");
               }}
@@ -238,6 +241,7 @@ function CoinbaseChart({ onOpenStocks }: { onOpenStocks(): void }) {
                 aria-label="Ask ADA Trader"
                 data-testid="t88-input"
               />
+              <button className="t88-source-button" type="submit" disabled={busy || !text.trim()}>Send</button>
             </form>
             <div className="t88-toggles">
               <label>
