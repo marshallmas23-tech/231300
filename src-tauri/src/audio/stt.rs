@@ -70,6 +70,65 @@ fn pcm_to_wav(pcm_data: &[f32], sample_rate: u32) -> Result<Vec<u8>, String> {
     Ok(cursor.into_inner())
 }
 
+#[cfg(target_os = "windows")]
+async fn windows_dictation(wav: Vec<u8>) -> Result<String, String> {
+    use std::process::Stdio;
+    use tokio::io::AsyncWriteExt;
+    use tokio::process::Command;
+
+    let speech_dir = std::env::var_os("LOCALAPPDATA")
+        .map(|path| std::path::PathBuf::from(path).join("ADA-Trader-Speech"));
+    let mut command = if let Some(dir) = speech_dir.filter(|dir| {
+        dir.join(r"venv\Scripts\python.exe").is_file()
+            && dir.join(r"vosk-model-small-en-us-0.15\am\final.mdl").is_file()
+    }) {
+        let mut command = Command::new(dir.join(r"venv\Scripts\python.exe"));
+        command.args(["-I", "-c", include_str!("local_dictation.py")])
+            .arg(dir.join("vosk-model-small-en-us-0.15"));
+        command
+    } else {
+        let system = std::env::var_os("SystemRoot").ok_or("Windows system directory unavailable")?;
+        let mut command = Command::new(std::path::PathBuf::from(system)
+            .join(r"System32\WindowsPowerShell\v1.0\powershell.exe"));
+        command.args(["-NoProfile", "-NonInteractive", "-Command", include_str!("windows_dictation.ps1")]);
+        command
+    };
+    // Only the bundled script is executed. Audio travels via a binary pipe.
+    let mut child = command
+        .creation_flags(0x08000000)
+        .kill_on_drop(true)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .spawn()
+        .map_err(|e| format!("Could not launch Windows speech recognition: {e}"))?;
+    let recognize = async {
+        let mut input = child.stdin.take().ok_or("Missing speech input pipe")?;
+        input.write_all(&wav).await.map_err(|e| format!("Windows speech input failed: {e}"))?;
+        drop(input);
+        let output = child.wait_with_output().await.map_err(|e| e.to_string())?;
+        if !output.status.success() {
+            return Err("Windows dictation unavailable. Install a Windows speech language or configure a speech provider.".to_string());
+        }
+        Ok(String::from_utf8_lossy(&output.stdout).split_whitespace().collect::<Vec<_>>().join(" "))
+    };
+    tokio::time::timeout(std::time::Duration::from_secs(45), recognize)
+        .await
+        .map_err(|_| "Windows speech recognition timed out".to_string())?
+}
+
+pub async fn transcribe_recording(
+    audio_data: &[f32],
+    config: &SttConfig,
+    sample_rate: u32,
+) -> Result<String, String> {
+    #[cfg(target_os = "windows")]
+    if config.api_key.is_empty() {
+        return windows_dictation(pcm_to_wav(audio_data, sample_rate)?).await;
+    }
+    transcribe(audio_data, config, sample_rate).await
+}
+
 pub async fn transcribe(
     audio_data: &[f32],
     config: &SttConfig,

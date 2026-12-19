@@ -18,7 +18,18 @@ Nothing to do. The mode is off by default. The only visible addition is an **ADA
 6. Click any highlight, candle or explanation line to see the supporting trades. Press **▶ Replay sequence** to step through them.
 7. Click the **buyers vs. sellers meter** (the pressure meter) to see the last 30 s breakdown, highlight that window on the chart, and replay the price response.
 
+Select **Analyze chart & draw levels** to review the candles on ADA Trader's own chart. The assistant explains the trend and marks support and resistance with price lines or zones. This action uses the selected Coinbase market and candle size without capturing the broker window. **Clear AI drawings** removes those marks. For a stock or other chart in your broker window, use the voice or text question instead.
+
 Browser preview (no desktop app): `npm run dev`, then open `http://localhost:1420/trader88.html`. It uses simulated data in Coinbase's real message format and a mocked AI reply. The window is labelled "Browser preview — simulated data".
+
+## IBKR stock chart prototype
+
+1. Install Python and the Python client from the [official TWS API download](https://interactivebrokers.github.io/), following IBKR's installation instructions. The connector imports the official `ibapi` package.
+2. Sign in to Trader Workstation or IB Gateway with eligible U.S. stock market data. In its API settings, enable socket clients, keep **Read-Only API** enabled, restrict connections to your own computer, and note the socket port.
+3. From the repository root, run `python scripts/ibkr_candles.py AAPL --tws-port 7497`. Use the configured port if different. Start the connector with a different ticker to switch symbols, or add `--extended-hours` to include those sessions.
+4. In the desktop ADA Trader window, select **IBKR stocks**. The stock chart displays one-minute trade bars with high and low markers. A swing is confirmed only when two later candles have closed. The connector requests IBKR's one-minute history with live updates and keeps the current bar separate from swing confirmation.
+
+The connector serves only the selected symbol's candles on this computer. It has no account or order actions. The stock chart works beside your broker window and continues updating when that window is covered. In browser practice mode, the stock view uses simulated bars. At market close or when data stops arriving, the chart retains the last received bars and shows the connection status.
 
 ## Plain language
 All ADA Trader text is written for an average American adult, at about a 6th–8th grade reading level or easier.
@@ -34,7 +45,7 @@ All ADA Trader text is written for an average American adult, at about a 6th–8
 | Milestone | Behavior |
 |---|---|
 | 1 · Two views | Your chart stays in your app. The ADA Trader window has an interactive canvas chart of the same instrument (pan, zoom, crosshair, levels). Each explanation covers what's happening, levels to watch, conditional entry scenarios, what would invalidate them, and practical observations. Speech and highlights advance together, one sentence at a time. |
-| 2 · Live trade feed | Coinbase Exchange public `matches` WebSocket for one instrument. It uses each trade's price, size, timestamp and aggressor (Coinbase's `side` is the maker side, so the aggressor is the opposite). Buyer/seller-initiated volume at price shows on the right of the chart. Highlights are clickable, with a trade list and replay. Each statement is labelled **Screen**, **Feed** or **Interpretation**. The parser re-labels "Feed" claims when the feed isn't usable, and "Screen" claims when no screenshot was attached. Stale, unsupported or mismatched feeds fall back to screen-based explanations. |
+| 2 · Live trade feed | Coinbase Exchange public `matches` WebSocket for one instrument. It uses each trade's price, size, timestamp and aggressor (Coinbase's `side` is the maker side, so the aggressor is the opposite). The trade evidence panel shows buyer/seller-initiated volume at each price. Highlights are clickable, with a trade list and replay. Each statement is labelled **Screen**, **Feed** or **Interpretation**. The parser re-labels "Feed" claims when the feed isn't usable, and "Screen" claims when no screenshot was attached. Stale, unsupported or mismatched feeds fall back to screen-based explanations. |
 | 3 · Pressure meter | A rolling 30 s window shows buyer- vs seller-initiated volume plus the price change over the same window. It is labelled "Recent trade activity". It shows explicit states for unavailable, mismatch, stale (no messages for 10 s) and low activity (fewer than 8 trades). Shifts are flagged and can be announced. When aggressive buying dominates while price stalls, it shows both measurements and calls seller absorption *one possible interpretation*. |
 
 ## Chart ↔ feed matching

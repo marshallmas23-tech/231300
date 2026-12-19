@@ -29,6 +29,10 @@ button, select, input { font: inherit; color: inherit; }
 .t88-ohlc { position: absolute; top: 6px; left: 8px; font: 11px ui-monospace, Menlo, monospace; color: #c9d1d9; background: rgba(13,17,23,0.8); padding: 2px 6px; border-radius: 4px; pointer-events: none; }
 .t88-live-btn { position: absolute; right: 84px; bottom: 30px; background: #1f6feb; border: 0; border-radius: 6px; padding: 3px 9px; cursor: pointer; }
 .t88-chart-foot { font-size: 11px; color: #6e7681; padding: 4px 10px; border-top: 1px solid #21262d; }
+.t88-drawing-tools { display: flex; flex-wrap: wrap; gap: 8px; padding: 6px 10px; }
+.t88-drawing-tools button, .t88-source-button { background: #161b22; border: 1px solid #30363d; border-radius: 6px; padding: 3px 8px; cursor: pointer; }
+.t88-stock-chart { flex: 1; }
+.t88-drawing-tools button:disabled { opacity: 0.55; cursor: default; }
 
 .t88-side { border-left: 1px solid #21262d; display: flex; flex-direction: column; gap: 10px; padding: 10px; overflow-y: auto; background: #0d1117; }
 

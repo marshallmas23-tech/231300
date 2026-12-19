@@ -1,4 +1,4 @@
-use image::codecs::jpeg::JpegEncoder;
+use super::capture::encode_rgba_as_jpeg;
 use serde::{Deserialize, Serialize};
 use std::collections::VecDeque;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -248,10 +248,7 @@ fn capture_primary_jpeg() -> Result<(Vec<u8>, u32, u32), String> {
     let img = monitor
         .capture_image()
         .map_err(|e| format!("monitor capture: {e}"))?;
-    let mut buf = Vec::new();
-    JpegEncoder::new_with_quality(&mut buf, 85)
-        .encode(img.as_raw(), width, height, image::ColorType::Rgba8.into())
-        .map_err(|e| format!("jpeg encoding: {e}"))?;
+    let buf = encode_rgba_as_jpeg(&img, 85)?;
     Ok((buf, width, height))
 }
 
@@ -267,10 +264,7 @@ fn capture_cursor_jpeg() -> Result<(Vec<u8>, u32, u32), String> {
                     let img = monitor
                         .capture_image()
                         .map_err(|e| format!("monitor capture: {e}"))?;
-                    let mut buf = Vec::new();
-                    JpegEncoder::new_with_quality(&mut buf, 85)
-                        .encode(img.as_raw(), width, height, image::ColorType::Rgba8.into())
-                        .map_err(|e| format!("jpeg encoding: {e}"))?;
+                    let buf = encode_rgba_as_jpeg(&img, 85)?;
                     return Ok((buf, width, height));
                 }
             }
@@ -288,10 +282,7 @@ fn capture_focused_window_jpeg() -> Result<(Vec<u8>, u32, u32), String> {
                     .map_err(|e| format!("window capture: {e}"))?;
                 let width = img.width();
                 let height = img.height();
-                let mut buf = Vec::new();
-                JpegEncoder::new_with_quality(&mut buf, 85)
-                    .encode(img.as_raw(), width, height, image::ColorType::Rgba8.into())
-                    .map_err(|e| format!("jpeg encoding: {e}"))?;
+                let buf = encode_rgba_as_jpeg(&img, 85)?;
                 return Ok((buf, width, height));
             }
         }
@@ -322,10 +313,7 @@ fn capture_all_jpeg() -> Result<(Vec<u8>, u32, u32), String> {
             }
         }
     }
-    let mut buf = Vec::new();
-    JpegEncoder::new_with_quality(&mut buf, 85)
-        .encode(img.as_raw(), width, height, image::ColorType::Rgba8.into())
-        .map_err(|e| format!("jpeg encoding: {e}"))?;
+    let buf = encode_rgba_as_jpeg(&img, 85)?;
     Ok((buf, width, height))
 }
 

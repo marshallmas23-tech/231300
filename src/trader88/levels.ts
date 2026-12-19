@@ -13,6 +13,44 @@ export interface LevelOptions {
   maxLevels?: number;
 }
 
+export interface Swing {
+  time: number;
+  price: number;
+  kind: "swing_high" | "swing_low";
+}
+
+// Seed both averages at the first close. Hide the warm-up period on the chart.
+export function momentumRibbon(candles: readonly Candle[]) {
+  let fast = candles[0]?.close ?? 0;
+  let slow = fast;
+  return candles.map(({ close }, i) => {
+    fast += (close - fast) * (2 / 10);
+    slow += (close - slow) * (2 / 22);
+    return { fast, slow, direction: i < 20 ? 0 : Math.sign(fast - slow) };
+  });
+}
+
+export function findSwings(candles: readonly Candle[], width = 2): Swing[] {
+  const swings: Swing[] = [];
+  for (let i = width; i < candles.length - width; i++) {
+    const candle = candles[i];
+    let isHigh = true;
+    let isLow = true;
+    for (let k = 1; k <= width; k++) {
+      if (candle.high <= candles[i - k].high || candle.high < candles[i + k].high) isHigh = false;
+      if (candle.low >= candles[i - k].low || candle.low > candles[i + k].low) isLow = false;
+    }
+    if (isHigh) swings.push({ time: candle.time, price: candle.high, kind: "swing_high" });
+    if (isLow) swings.push({ time: candle.time, price: candle.low, kind: "swing_low" });
+  }
+  return swings;
+}
+
+export function confirmedSwings(candles: readonly Candle[]) {
+  // The latest candle may still be forming on either feed.
+  return findSwings(candles.slice(0, -1));
+}
+
 export function computeLevels(
   candles: readonly Candle[],
   vap: readonly PriceVolume[] = [],
@@ -22,18 +60,7 @@ export function computeLevels(
   const mergeRangeFrac = opts.mergeRangeFrac ?? 0.03;
   const max = opts.maxLevels ?? 8;
   if (candles.length === 0) return [];
-  const raw: { price: number; kind: Level["kind"] }[] = [];
-
-  for (let i = n; i < candles.length - n; i++) {
-    let isHigh = true;
-    let isLow = true;
-    for (let k = 1; k <= n; k++) {
-      if (candles[i].high <= candles[i - k].high || candles[i].high < candles[i + k].high) isHigh = false;
-      if (candles[i].low >= candles[i - k].low || candles[i].low > candles[i + k].low) isLow = false;
-    }
-    if (isHigh) raw.push({ price: candles[i].high, kind: "swing_high" });
-    if (isLow) raw.push({ price: candles[i].low, kind: "swing_low" });
-  }
+  const raw: { price: number; kind: Level["kind"] }[] = findSwings(candles, n);
   let hi = -Infinity;
   let lo = Infinity;
   for (const c of candles) {

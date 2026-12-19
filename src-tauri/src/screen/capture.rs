@@ -1,6 +1,6 @@
 use base64::Engine;
 use image::codecs::jpeg::JpegEncoder;
-use image::ColorType;
+use image::buffer::ConvertBuffer;
 use serde::Serialize;
 use xcap::{Monitor, Window};
 
@@ -13,17 +13,13 @@ pub struct ScreenImage {
     pub data_base64: String,
 }
 
-fn encode_rgba_as_jpeg_base64(img: &image::RgbaImage, quality: u8) -> Result<String, String> {
+pub(super) fn encode_rgba_as_jpeg(img: &image::RgbaImage, quality: u8) -> Result<Vec<u8>, String> {
+    let rgb: image::RgbImage = img.convert();
     let mut buf = Vec::new();
     JpegEncoder::new_with_quality(&mut buf, quality)
-        .encode(
-            img.as_raw(),
-            img.width(),
-            img.height(),
-            ColorType::Rgba8.into(),
-        )
+        .encode_image(&rgb)
         .map_err(|e| format!("jpeg encoding failed: {e}"))?;
-    Ok(base64::engine::general_purpose::STANDARD.encode(&buf))
+    Ok(buf)
 }
 
 /// Provide user-facing guidance when screen capture fails on Linux.
@@ -94,7 +90,7 @@ fn capture_monitor(monitor: &Monitor) -> Result<ScreenImage, String> {
     let img = monitor
         .capture_image()
         .map_err(|e| format!("monitor capture: {e}"))?;
-    let data_base64 = encode_rgba_as_jpeg_base64(&img, 85)?;
+    let data_base64 = base64::engine::general_purpose::STANDARD.encode(encode_rgba_as_jpeg(&img, 85)?);
     Ok(ScreenImage {
         id,
         width,
@@ -153,7 +149,7 @@ pub fn capture_focused_window() -> Result<Option<ScreenImage>, String> {
             let id = w.id().map_err(|e| format!("window id: {e}"))?;
             let width = img.width();
             let height = img.height();
-            let data_base64 = encode_rgba_as_jpeg_base64(&img, 85)?;
+            let data_base64 = base64::engine::general_purpose::STANDARD.encode(encode_rgba_as_jpeg(&img, 85)?);
             return Ok(Some(ScreenImage {
                 id,
                 width,

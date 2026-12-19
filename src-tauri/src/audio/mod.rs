@@ -11,5 +11,6 @@ pub mod wake_word;
 
 pub use pipeline::{AlwaysOnConfig, PipelineState, VoicePipeline};
 pub use stt::{transcribe, SttConfig, SttProvider};
+pub(crate) use stt::transcribe_recording;
 pub use tts::{TtsConfig, TtsProvider};
 pub use voices::{get_voice_by_id, get_voices_for_provider, VoiceInfo};

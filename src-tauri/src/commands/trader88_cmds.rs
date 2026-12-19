@@ -14,6 +14,29 @@ use crate::config;
 /// Window label of the ADA Trader window (also listed in capabilities/default.json).
 pub const TRADER88_WINDOW_LABEL: &str = "trader-88";
 
+/// Read the local user's market-data-only IBKR helper.
+#[tauri::command]
+pub async fn trader88_ibkr_snapshot(window: tauri::WebviewWindow) -> Result<String, String> {
+    if window.label() != TRADER88_WINDOW_LABEL {
+        return Err("Open ADA Trader to view IBKR data.".into());
+    }
+    let client = reqwest::Client::builder()
+        .no_proxy()
+        .redirect(reqwest::redirect::Policy::none())
+        .timeout(std::time::Duration::from_secs(2))
+        .build()
+        .map_err(|error| error.to_string())?;
+    client
+        .get("http://127.0.0.1:32188/v1/candles")
+        .send()
+        .await
+        .and_then(|response| response.error_for_status())
+        .map_err(|_| "Start the local IBKR connector to load stock candles.".to_string())?
+        .text()
+        .await
+        .map_err(|error| error.to_string())
+}
+
 /// Parse `data:<mime>;base64,<b64>` URLs (or bare base64 PNG) into image inputs.
 fn parse_image_inputs(images: &[String]) -> Vec<ai::ImageInput> {
     images
@@ -72,7 +95,7 @@ pub async fn trader88_analyze(
 
 /// Open (or focus) the separate ADA Trader window.
 #[tauri::command]
-pub fn open_trader88_window(app: AppHandle) -> Result<(), String> {
+pub async fn open_trader88_window(app: AppHandle) -> Result<(), String> {
     use tauri::webview::WebviewWindowBuilder;
     use tauri::WebviewUrl;
 

@@ -2,40 +2,36 @@
  * ADA Trader interactive chart (canvas, no external chart library).
  *
  * - Candles with pan (drag) and zoom (wheel), crosshair + OHLC readout.
- * - Buyer/seller-initiated volume-at-price histogram on the right (feed data).
  * - Highlights (candle / level / zone) drawn from the assistant's segments;
  *   the active one is emphasised. Every highlight — and every candle — is
  *   clickable to inspect the supporting trades.
  * - Replay marker (time line + price dot) while a sequence is replaying.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { Candle, Highlight, Level, PriceVolume } from "../types";
+import type { Candle, Highlight, Level } from "../types";
 import { fmtPrice } from "../pressure";
+import { confirmedSwings, momentumRibbon } from "../levels";
 
 export interface ChartProps {
   candles: readonly Candle[];
   intervalMs: number;
   levels: readonly Level[];
-  vap: readonly PriceVolume[];
   /** All highlights from the current answer (drawn faintly). */
   highlights: readonly Highlight[];
   /** The highlight being spoken / inspected (drawn strongly). */
   active: Highlight | null;
   replay?: { time: number; price: number | null } | null;
-  onHighlightClick(h: Highlight): void;
+  onHighlightClick?(h: Highlight): void;
 }
 
 const AXIS_W = 74;
 const TIME_H = 22;
-const VAP_W = 86;
 const COLORS = {
   bg: "#0d1117",
   grid: "rgba(255,255,255,0.05)",
   text: "#8b949e",
   up: "#26a69a",
   down: "#ef5350",
-  buy: "rgba(38,166,154,0.75)",
-  sell: "rgba(239,83,80,0.75)",
   level: "rgba(201,209,217,0.25)",
   hl: "#f5c542",
   hlFill: "rgba(245,197,66,0.14)",
@@ -58,8 +54,53 @@ export function hlKey(h: Highlight | null | undefined): string {
   return `z:${h.low}:${h.high}:${h.fromTime ?? ""}:${h.toTime ?? ""}`;
 }
 
+const RISING = "#20edbb";
+const FALLING = "#ff495a";
+
+export function IndicatorLegend() {
+  return (
+    <div title="Momentum compares the 9- and 21-candle exponential moving averages.">
+      <span style={{ color: RISING }}>↶ Swing low</span> · <span style={{ color: FALLING }}>↷ Swing high</span>
+      {" · Arrows confirmed two closes later · Ribbon: 9/21 EMA momentum"}
+    </div>
+  );
+}
+
+function drawReversal(g: CanvasRenderingContext2D, x: number, tip: number, high: boolean, scale: number) {
+  const color = high ? FALLING : RISING;
+  g.save();
+  g.translate(x, tip);
+  g.scale(scale, high ? scale : -scale);
+  g.shadowColor = color;
+  g.shadowBlur = 9;
+  g.fillStyle = color;
+  g.beginPath();
+  g.roundRect(-9, -22, 18, 18, 5);
+  g.moveTo(-4, -5);
+  g.lineTo(0, 0);
+  g.lineTo(4, -5);
+  g.fill();
+  g.shadowBlur = 0;
+  g.strokeStyle = "#09131c";
+  g.lineWidth = 2;
+  g.lineCap = "round";
+  g.lineJoin = "round";
+  g.beginPath();
+  g.moveTo(-4, -10);
+  g.lineTo(-4, -14);
+  g.bezierCurveTo(-4, -20, 3, -20, 3, -14);
+  g.lineTo(3, -9);
+  g.moveTo(0, -12);
+  g.lineTo(3, -9);
+  g.lineTo(6, -12);
+  g.stroke();
+  g.restore();
+}
+
 export function Chart(props: ChartProps) {
-  const { candles, intervalMs, levels, vap, highlights, active, replay, onHighlightClick } = props;
+  const { candles, intervalMs, levels, highlights, active, replay, onHighlightClick } = props;
+  const ribbon = useMemo(() => momentumRibbon(candles), [candles]);
+  const swings = useMemo(() => confirmedSwings(candles), [candles]);
   const wrapRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [size, setSize] = useState({ w: 800, h: 480 });
@@ -187,22 +228,45 @@ export function Chart(props: ChartProps) {
     }
     g.setLineDash([]);
 
-    // Volume at price (feed-measured aggressor split), anchored to the right edge.
-    if (vap.length) {
-      const maxV = Math.max(...vap.map((v) => v.buy + v.sell), 1e-12);
-      const step = vap.length > 1 ? Math.abs(vap[1].price - vap[0].price) : (view.hi - view.lo) / 40;
-      const bh = Math.max(1, Math.abs(y(0) - y(step)) - 1);
-      for (const v of vap) {
-        const yy = y(v.price) - bh / 2;
-        if (yy < -bh || yy > plotH) continue;
-        const wb = (v.buy / maxV) * VAP_W;
-        const ws = (v.sell / maxV) * VAP_W;
-        g.fillStyle = COLORS.sell;
-        g.fillRect(plotW - ws, yy, ws, bh);
-        g.fillStyle = COLORS.buy;
-        g.fillRect(plotW - ws - wb, yy, wb, bh);
+    // Use full-history averages so panning and zooming never change the signal.
+    g.save();
+    g.beginPath();
+    g.rect(0, 0, plotW, plotH);
+    g.clip();
+    const end = view.start + view.vis.length;
+    for (let i = view.start; i < end;) {
+      const direction = ribbon[i].direction;
+      const first = i++;
+      while (i < end && ribbon[i].direction === direction) i++;
+      if (!direction) continue;
+      const color = direction > 0 ? RISING : FALLING;
+      const band = new Path2D();
+      const edge = new Path2D();
+      for (let j = first; j < i; j++) {
+        const x = xOfIndex(j);
+        const top = y(ribbon[j].fast);
+        if (j === first) {
+          band.moveTo(x - slot / 2, top);
+          edge.moveTo(x - slot / 2, top);
+        }
+        band.lineTo(x, top);
+        edge.lineTo(x, top);
       }
+      const right = xOfIndex(i - 1) + slot / 2;
+      band.lineTo(right, y(ribbon[i - 1].fast));
+      edge.lineTo(right, y(ribbon[i - 1].fast));
+      band.lineTo(right, y(ribbon[i - 1].slow));
+      for (let j = i - 1; j >= first; j--) band.lineTo(xOfIndex(j), y(ribbon[j].slow));
+      band.lineTo(xOfIndex(first) - slot / 2, y(ribbon[first].slow));
+      band.closePath();
+      g.shadowColor = color;
+      g.shadowBlur = 10;
+      g.fillStyle = color + "42";
+      g.fill(band);
+      g.strokeStyle = color + "aa";
+      g.stroke(edge);
     }
+    g.restore();
 
     // Candles.
     const bodyW = Math.max(1, slot * 0.66);
@@ -220,6 +284,18 @@ export function Chart(props: ChartProps) {
       g.fillRect(xx - bodyW / 2, top, bodyW, bh);
       g.globalAlpha = 1;
     });
+
+    for (const swing of swings) {
+      // Candles occupy consecutive slots even across trading-session gaps.
+      const index = view.vis.findIndex((candle) => candle.time === swing.time);
+      if (index < 0) continue;
+      const x = xOfIndex(view.start + index);
+      const isHigh = swing.kind === "swing_high";
+      const scale = Math.min(1, Math.max(0.58, slot / 8));
+      const margin = 22 * scale + 2;
+      const tip = isHigh ? Math.max(margin, y(swing.price) - 5) : Math.min(plotH - margin, y(swing.price) + 5);
+      drawReversal(g, Math.max(10, Math.min(plotW - 10, x)), tip, isHigh, scale);
+    }
 
     // Highlights: faint for the answer, strong for the active one.
     const activeKey = hlKey(active);
@@ -320,7 +396,7 @@ export function Chart(props: ChartProps) {
     }
     hitsRef.current = hits;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [size, view, levels, vap, highlights, active, replay, hover, slot]);
+  }, [size, view, levels, highlights, active, replay, swings, ribbon, hover, slot]);
 
   const candleAt = (px: number): Candle | undefined => {
     const i = Math.floor(px / slot) - (count - view.vis.length);
@@ -330,6 +406,7 @@ export function Chart(props: ChartProps) {
   const hoverCandle = hover ? candleAt(hover.x) : undefined;
 
   const handleClick = (px: number, py: number) => {
+    if (!onHighlightClick) return;
     // Prefer the smallest highlight box under the cursor (strong ones first).
     const hit = hitsRef.current
       .filter((b) => px >= b.x && px <= b.x + b.w && py >= b.y && py <= b.y + b.h2)

@@ -4,11 +4,12 @@
  * the assistant highlights while it explains — plus clickable evidence and the
  * pressure meter. Analysis only: no order entry exists anywhere in this UI.
  */
-import { useMemo, useState } from "react";
-import { Chart, hlKey } from "./components/Chart";
+import { useMemo, useRef, useState } from "react";
+import { Chart, hlKey, IndicatorLegend } from "./components/Chart";
 import { EvidenceDrawer, Explanation, PressureMeter } from "./components/Panels";
 import { DEMO_MODE, useTrader88, type AskState } from "./useTrader88";
 import type { Highlight } from "./types";
+import { IbkrChart } from "./IbkrChart";
 
 const PRODUCTS = ["BTC-USD", "ETH-USD", "SOL-USD", "XRP-USD", "DOGE-USD", "LTC-USD", "AVAX-USD", "LINK-USD"];
 const GRANULARITIES: [number, string][] = [
@@ -21,6 +22,7 @@ const GRANULARITIES: [number, string][] = [
 const ASK_LABEL: Record<AskState, string> = {
   idle: "Hold to ask a question",
   listening: "Listening… let go when you're done",
+  transcribing: "Transcribing…",
   capturing: "Looking at your screen…",
   thinking: "Thinking…",
   speaking: "Talking — click to stop",
@@ -28,15 +30,47 @@ const ASK_LABEL: Record<AskState, string> = {
 };
 
 export default function TraderApp() {
+  const [stockMode, setStockMode] = useState(false);
+  return stockMode
+    ? <IbkrChart onBack={() => setStockMode(false)} />
+    : <CoinbaseChart onOpenStocks={() => setStockMode(true)} />;
+}
+
+function CoinbaseChart({ onOpenStocks }: { onOpenStocks(): void }) {
   const e = useTrader88();
+  const pendingRecording = useRef<Promise<boolean> | null>(null);
+  function releaseMicrophone() {
+    const started = pendingRecording.current;
+    pendingRecording.current = null;
+    void started?.then(ok => { if (ok) void e.stopListening(); });
+  }
   const [text, setText] = useState("");
+  const [drawingClearedAt, setDrawingClearedAt] = useState<Record<string, number>>({});
   const [replay, setReplay] = useState<{ time: number; price: number | null } | null>(null);
 
   const current = e.turns[0];
-  const highlights = useMemo(
-    () => (current?.segments.map((s) => s.highlight).filter(Boolean) as Highlight[]) ?? [],
-    [current],
-  );
+  const drawing = e.turns.find((turn) => turn.drawingChart === e.chartKey);
+  const visibleDrawing = drawing && drawing.id > (drawingClearedAt[e.chartKey] ?? 0) ? drawing : undefined;
+  const explanationTurns = useMemo(() => e.turns.map((turn) =>
+    turn.drawingChart && turn !== visibleDrawing
+      ? { ...turn, segments: turn.segments.map((segment) => ({ ...segment, highlight: undefined })) }
+      : turn
+  ), [e.turns, visibleDrawing]);
+  const highlights = useMemo(() => {
+    const marks = new Map<string, Highlight>();
+    for (const segment of visibleDrawing?.segments ?? []) {
+      const mark = segment.highlight;
+      if (mark && mark.kind !== "candle") marks.set(hlKey(mark), mark);
+    }
+    if (!current?.drawingChart || current === visibleDrawing) {
+      for (const segment of current?.segments ?? []) {
+        if (segment.highlight) marks.set(hlKey(segment.highlight), segment.highlight);
+      }
+    }
+    return [...marks.values()];
+  }, [current, visibleDrawing]);
+  const hasDrawings = visibleDrawing?.segments.some(({ highlight }) => highlight && highlight.kind !== "candle");
+  const active = current?.drawingChart && current !== visibleDrawing ? null : e.activeHighlight;
   const feedLabel: Record<string, string> = {
     live: "On",
     stale: "Delayed",
@@ -46,7 +80,7 @@ export default function TraderApp() {
     error: "Problem — retrying",
   };
   const trackedAgo = e.trackedAt ? Math.round((e.now - e.trackedAt) / 1000) : null;
-  const busy = e.askState === "capturing" || e.askState === "thinking";
+  const busy = e.askState === "transcribing" || e.askState === "capturing" || e.askState === "thinking";
 
   return (
     <div className="t88-app">
@@ -59,6 +93,7 @@ export default function TraderApp() {
           {DEMO_MODE && <span className="t88-demo">Practice mode — fake data</span>}
         </div>
         <div className="t88-controls">
+          <button className="t88-source-button" onClick={onOpenStocks}>IBKR stocks</button>
           <label>
             Market (Coinbase)
             <select
@@ -86,10 +121,10 @@ export default function TraderApp() {
           </select>
           <span
             className={`t88-pill t88-pill-${e.feedStatus}`}
-            title={e.feedDetail || "Live trades from Coinbase"}
+            title={DEMO_MODE ? "Simulated practice trades" : e.feedDetail || "Live trades from Coinbase"}
             data-testid="t88-feed-status"
           >
-            Live trades: {feedLabel[e.feedStatus] ?? e.feedStatus}
+            {DEMO_MODE ? "Simulated trades" : "Live trades"}: {feedLabel[e.feedStatus] ?? e.feedStatus}
           </span>
           <span className={`t88-pill t88-match-${e.match.state}`} title={e.match.reason} data-testid="t88-match">
             {e.match.state === "matched"
@@ -128,17 +163,29 @@ export default function TraderApp() {
               candles={e.candles}
               intervalMs={e.intervalMs}
               levels={e.levels}
-              vap={e.vap}
               highlights={highlights}
-              active={e.activeHighlight}
+              active={active}
               replay={replay}
               onHighlightClick={(h) => e.inspect(h)}
             />
           )}
           <div className="t88-chart-foot">
-            Drag to move · scroll to zoom · double-click to reset · click a candle or yellow box to see its trades · bars on
-            the right: <span className="t88-buy">green = buyers pushed</span>, <span className="t88-sell">red = sellers pushed</span>
+            <IndicatorLegend />
+            Drag to move · scroll to zoom · double-click to reset · click a candle or yellow box to see its trades
             {e.feedSince && ` (since ${new Date(e.feedSince).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })})`}
+          </div>
+          <div className="t88-drawing-tools">
+            <button
+              disabled={busy || e.askState === "listening" || !!e.candlesError || e.candles.length === 0}
+              onClick={() => void e.ask("Explain the trend and draw the key support and resistance levels on this chart.", true)}
+            >
+              Analyze chart &amp; draw levels
+            </button>
+            {visibleDrawing && hasDrawings && (
+              <button onClick={() => setDrawingClearedAt((cleared) => ({ ...cleared, [e.chartKey]: visibleDrawing.id }))}>
+                Clear AI drawings
+              </button>
+            )}
           </div>
           {e.evidence && (
             <EvidenceDrawer evidence={e.evidence} onClose={() => { e.closeEvidence(); setReplay(null); }} onReplayFrame={setReplay} />
@@ -158,13 +205,17 @@ export default function TraderApp() {
               className={`t88-mic t88-mic-${e.askState}`}
               data-testid="t88-mic"
               disabled={busy}
-              onPointerDown={() => {
+              onPointerDown={(event) => {
+                if (!event.isPrimary || event.button !== 0) return;
                 if (e.askState === "speaking") e.stopSpeaking();
-                else if (!busy) void e.startListening();
+                else if (!busy && !pendingRecording.current) {
+                  event.currentTarget.setPointerCapture(event.pointerId);
+                  pendingRecording.current = e.startListening();
+                }
               }}
-              onPointerUp={() => {
-                if (e.askState === "listening") void e.stopListening();
-              }}
+              onPointerUp={releaseMicrophone}
+              onPointerCancel={releaseMicrophone}
+              onLostPointerCapture={releaseMicrophone}
             >
               <span aria-hidden>●</span> {ASK_LABEL[e.askState]}
             </button>
@@ -198,13 +249,13 @@ export default function TraderApp() {
               </label>
               <label>
                 <input type="checkbox" checked={e.settings.feedEnabled} onChange={(ev) => e.updateSettings({ feedEnabled: ev.target.checked })} />
-                Use live trades
+                {DEMO_MODE ? "Use simulated trades" : "Use live trades"}
               </label>
             </div>
           </div>
 
           <Explanation
-            turns={e.turns}
+            turns={explanationTurns}
             activeSegmentId={e.activeSegmentId}
             onSegmentClick={(s) => {
               if (s.highlight) e.inspect(s.highlight);
@@ -213,7 +264,7 @@ export default function TraderApp() {
           />
         </aside>
       </main>
-      <span hidden data-testid="t88-active-highlight">{hlKey(e.activeHighlight)}</span>
+      <span hidden data-testid="t88-active-highlight">{hlKey(active)}</span>
     </div>
   );
 }

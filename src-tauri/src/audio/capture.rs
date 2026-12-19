@@ -167,7 +167,6 @@ pub struct AudioCapture {
     stream: StreamWrapper,
     buffer: Arc<Mutex<RingBuffer>>,
     sample_rate: u32,
-    buffer_size: u32,
     recording: Arc<AtomicBool>,
 }
 
@@ -181,13 +180,64 @@ impl AudioCapture {
     }
 
     pub fn new(sample_rate: u32, buffer_size: u32) -> Self {
+        // Keep up to one minute of push-to-talk audio, independent of device packet size.
+        let capacity = buffer_size.max(sample_rate * 60);
         Self {
             stream: StreamWrapper::new(),
-            buffer: Arc::new(Mutex::new(RingBuffer::new(buffer_size as usize))),
+            buffer: Arc::new(Mutex::new(RingBuffer::new(capacity as usize))),
             sample_rate,
-            buffer_size,
             recording: Arc::new(AtomicBool::new(false)),
         }
+    }
+
+    fn input_stream<T>(
+        &self,
+        device: &cpal::Device,
+        config: &cpal::StreamConfig,
+    ) -> Result<cpal::Stream, String>
+    where
+        T: cpal::SizedSample,
+        f32: cpal::FromSample<T>,
+    {
+        use cpal::traits::DeviceTrait;
+        let buffer = self.buffer.clone();
+        let recording = self.recording.clone();
+        let channels = usize::from(config.channels);
+        let input_rate = config.sample_rate.0;
+        let output_rate = self.sample_rate;
+        let mut phase = 0_u32;
+        let mut sum = 0.0;
+        let mut count = 0_u32;
+        device
+            .build_input_stream(
+                config,
+                move |data: &[T], _| {
+                    if !recording.load(Ordering::SeqCst) {
+                        return;
+                    }
+                    let Ok(mut buf) = buffer.lock() else { return };
+                    // Carry fractional sample timing across packets and average downsampled frames.
+                    for frame in data.chunks_exact(channels) {
+                        let mono = frame.iter().map(|v| v.to_sample::<f32>()).sum::<f32>()
+                            / channels as f32;
+                        sum += mono;
+                        count += 1;
+                        phase += output_rate;
+                        if phase >= input_rate {
+                            let sample = sum / count as f32;
+                            while phase >= input_rate {
+                                buf.push(&[sample]);
+                                phase -= input_rate;
+                            }
+                            sum = 0.0;
+                            count = 0;
+                        }
+                    }
+                },
+                |err| log::error!("Audio capture stream error: {err}"),
+                None,
+            )
+            .map_err(|err| format!("Failed to build input stream: {err}"))
     }
 
     pub fn start_recording(&mut self) -> Result<(), String> {
@@ -218,38 +268,25 @@ impl AudioCapture {
             .default_input_device()
             .ok_or_else(|| "No input device available".to_string())?;
 
-        let config: cpal::StreamConfig = cpal::StreamConfig {
-            channels: 1,
-            sample_rate: cpal::SampleRate(self.sample_rate),
-            buffer_size: cpal::BufferSize::Fixed(self.buffer_size),
-        };
-
-        let buffer = self.buffer.clone();
-        let recording = self.recording.clone();
-        let recording_cb = recording.clone();
-
-        let err_callback = move |err: cpal::StreamError| {
-            log::error!("Audio capture stream error: {err}");
-        };
-
-        let data_callback = move |data: &[f32], _: &cpal::InputCallbackInfo| {
-            if recording_cb.load(Ordering::SeqCst) {
-                if let Ok(mut buf) = buffer.lock() {
-                    buf.push(data);
-                }
-            }
-        };
-
-        let stream = device
-            .build_input_stream(&config, data_callback, err_callback, None)
-            .map_err(|e| format!("Failed to build input stream: {e}"))?;
+        let native = device
+            .default_input_config()
+            .map_err(|err| format!("Cannot read microphone format: {err}"))?;
+        let config = native.config();
+        use cpal::SampleFormat;
+        let stream = match native.sample_format() {
+            SampleFormat::F32 => self.input_stream::<f32>(&device, &config),
+            SampleFormat::I16 => self.input_stream::<i16>(&device, &config),
+            SampleFormat::U16 => self.input_stream::<u16>(&device, &config),
+            SampleFormat::I32 => self.input_stream::<i32>(&device, &config),
+            format => return Err(format!("Unsupported microphone format: {format:?}")),
+        }?;
 
         stream
             .play()
             .map_err(|e| format!("Failed to start stream: {e}"))?;
 
         self.stream.set(stream);
-        recording.store(true, Ordering::SeqCst);
+        self.recording.store(true, Ordering::SeqCst);
         log::info!("Audio capture started");
         Ok(())
     }

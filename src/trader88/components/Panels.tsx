@@ -8,7 +8,7 @@ import { baseUnit, fmtMoney, fmtPrice, formatSize } from "../pressure";
 import type { Evidence } from "../evidence";
 import { replayFrame } from "../evidence";
 import type { Highlight, Segment, SegmentSection, SegmentSource, Trade } from "../types";
-import type { Turn } from "../useTrader88";
+import { DEMO_MODE, type Turn } from "../useTrader88";
 
 export const SOURCE_LABEL: Record<SegmentSource, string> = {
   screen: "Seen on your chart",
@@ -16,8 +16,8 @@ export const SOURCE_LABEL: Record<SegmentSource, string> = {
   interpretation: "Best guess",
 };
 export const SOURCE_HINT: Record<SegmentSource, string> = {
-  screen: "I saw this on your trading screen.",
-  feed: "Counted from real trades as they happen.",
+  screen: DEMO_MODE ? "Shown on the practice chart." : "I saw this on your trading screen.",
+  feed: DEMO_MODE ? "Counted from simulated trades." : "Counted from real trades as they happen.",
   interpretation: "My best guess. It could be wrong.",
 };
 const SECTION_LABEL: Record<SegmentSection, string> = {
@@ -39,7 +39,7 @@ export function SourceBadge({ source }: { source: SegmentSource }) {
 // ── Pressure meter ──────────────────────────────────────────────────────────
 
 const STATUS_LABEL: Record<PressureReading["status"], string> = {
-  ok: "Live",
+  ok: DEMO_MODE ? "Simulated" : "Live",
   unavailable: "Not available",
   mismatch: "Doesn't match your chart",
   stale: "Delayed",
@@ -103,7 +103,7 @@ export function PressureMeter({
         </div>
       )}
       <div className="t88-meter-foot">
-        <SourceBadge source="feed" /> From real Coinbase {symbol} trades. It shows what just happened, not what will happen next.
+        <SourceBadge source="feed" /> {DEMO_MODE ? <>Simulated {symbol} trades for practice.</> : <>From real Coinbase {symbol} trades. It shows what just happened, not what will happen next.</>}
       </div>
     </button>
   );
@@ -183,9 +183,13 @@ function TurnView({
         )}
       </div>
       <div className="t88-turn-meta">
-        {turn.local
+        {DEMO_MODE ? "Practice answer based on simulated data." : turn.local && turn.drawingChart
+          ? "Calculated locally from chart candles."
+          : turn.local
           ? "Based on live trades only."
-          : turn.screenSource === "tracked"
+          : turn.drawingChart
+            ? "ADA Trader chart"
+            : turn.screenSource === "tracked"
             ? "I looked at your trading app."
             : turn.screenSource === "screens"
               ? "I looked at your whole screen."
@@ -284,12 +288,13 @@ export function EvidenceDrawer({
   const [playing, setPlaying] = useState(false);
   const [speed, setSpeed] = useState(4);
   const [frame, setFrame] = useState<ReturnType<typeof replayFrame> | null>(null);
-  const startRef = useRef(0);
+  const elapsedRef = useRef(0);
   const raf = useRef<number | null>(null);
   const trades = evidence.trades;
 
   useEffect(() => {
     setPlaying(false);
+    elapsedRef.current = 0;
     setFrame(null);
     onReplayFrame(null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -297,9 +302,12 @@ export function EvidenceDrawer({
 
   useEffect(() => {
     if (!playing) return;
-    startRef.current = performance.now();
+    let previous = performance.now();
     const loop = () => {
-      const f = replayFrame(trades, performance.now() - startRef.current, speed);
+      const now = performance.now();
+      elapsedRef.current += (now - previous) * speed;
+      previous = now;
+      const f = replayFrame(trades, elapsedRef.current, 1);
       setFrame(f);
       onReplayFrame({ time: f.time, price: f.price });
       if (f.done) {
@@ -349,8 +357,11 @@ export function EvidenceDrawer({
           </div>
           <PriceResponse trades={trades} upTo={frame?.index ?? trades.length - 1} />
           <div className="t88-replay">
-            <button onClick={() => setPlaying((p) => !p)} data-testid="t88-replay-btn">
-              {playing ? "Pause" : frame?.done ? "Play again" : "▶ Play it back"}
+            <button onClick={() => {
+              if (frame?.done) elapsedRef.current = 0;
+              setPlaying((p) => !p);
+            }} data-testid="t88-replay-btn">
+              {playing ? "Pause" : frame?.done ? "Play again" : frame ? "Resume" : "▶ Play it back"}
             </button>
             <select value={speed} onChange={(e) => setSpeed(Number(e.target.value))} aria-label="Playback speed">
               <option value={1}>Real speed</option>

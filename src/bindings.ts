@@ -7,6 +7,7 @@
  * Single source of truth for all invoke() signatures.
  * When ts-rs or specta is available on Rust side, regenerate this file.
  */
+import { mockTrader88Analysis } from "./trader88/mockAnalysis";
 import { invoke as rawInvoke } from "@tauri-apps/api/core";
 import { listen as tauriListen, type UnlistenFn, type Event } from "@tauri-apps/api/event";
 import { getCurrentWindow as tauriGetCurrentWindow } from "@tauri-apps/api/window";
@@ -188,7 +189,8 @@ export function invoke<T>(cmd: string, args?: any): Promise<T> {
     }
     if (cmd === "trader88_analyze") {
       // Browser preview: deterministic analysis built from the prompt's own data.
-      return import("./trader88/mockAnalysis").then((m) => m.mockTrader88Analysis(String(args?.prompt ?? ""))) as any;
+      // Keep practice replies available after the preview server disconnects.
+      return Promise.resolve().then(() => mockTrader88Analysis(String(args?.prompt ?? ""))) as Promise<T>;
     }
     if (cmd === "capture_screens" || cmd === "capture_focused_window") {
       // Browser preview: a 1×1 placeholder so screenshot-dependent flows run.
@@ -871,6 +873,7 @@ export const commands = {
   /** Analysis-only model call: never executes guidance/click tags. Returns raw reply text. */
   trader88Analyze: (prompt: string, images: string[], model: string | null) =>
     invoke<string>("trader88_analyze", { prompt, images, model }),
+  trader88IbkrSnapshot: () => invoke<string>("trader88_ibkr_snapshot"),
 
   // Agent HUD
   openAgentHud: (slug: string) => invoke<void>("open_agent_hud", { slug }),

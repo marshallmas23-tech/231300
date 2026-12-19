@@ -18,6 +18,7 @@ pub fn start_recording(
 ) -> Result<(), String> {
     let pipe = pipeline.lock().map_err(|e| format!("lock error: {e}"))?;
     pipe.start_ptt()?;
+    drop(pipe);
     let mut s = state.lock().map_err(|e| format!("lock error: {e}"))?;
     s.app_mode = "listening".into();
     Ok(())
@@ -29,10 +30,11 @@ pub fn stop_recording(
     pipeline: State<'_, Mutex<VoicePipeline>>,
 ) -> Result<String, String> {
     let pipe = pipeline.lock().map_err(|e| format!("lock error: {e}"))?;
-    let transcript = pipe.stop_ptt_and_transcribe()?;
+    let transcript = pipe.stop_ptt_and_transcribe();
+    drop(pipe);
     let mut s = state.lock().map_err(|e| format!("lock error: {e}"))?;
     s.app_mode = "idle".into();
-    Ok(transcript)
+    transcript
 }
 
 #[tauri::command]
@@ -114,17 +116,61 @@ pub async fn transcribe_audio(
         pipe.stt_config()?
     };
     let sample_rate = 16000;
-    crate::audio::transcribe(&audio_data, &stt_cfg, sample_rate).await
+    crate::audio::transcribe_recording(&audio_data, &stt_cfg, sample_rate).await
 }
 
 #[tauri::command]
-pub fn speak_text(
+pub async fn speak_text(
     text: String,
+    window: tauri::WebviewWindow,
     _provider: Option<String>,
-    pipeline: State<'_, Mutex<VoicePipeline>>,
 ) -> Result<Vec<u8>, String> {
-    let pipe = pipeline.lock().map_err(|e| format!("lock error: {e}"))?;
-    pipe.speak_response(&text)
+    let app = tauri::Manager::app_handle(&window).clone();
+    #[cfg(target_os = "windows")]
+    let trader = window.label() == "trader-88";
+    tauri::async_runtime::spawn_blocking(move || {
+        use tauri::Manager;
+        let state = app.state::<Mutex<VoicePipeline>>();
+        let pipe = state.lock().map_err(|e| format!("lock error: {e}"))?;
+        let result = pipe.speak_response(&text);
+        drop(pipe);
+        #[cfg(target_os = "windows")]
+        if trader && matches!(&result, Err(message) if message.starts_with("No API key for provider")) {
+            return local_voice(&text);
+        }
+        result
+    }).await.map_err(|error| error.to_string())?
+}
+
+#[cfg(target_os = "windows")]
+fn local_voice(text: &str) -> Result<Vec<u8>, String> {
+    use std::io::Write;
+    use std::os::windows::process::CommandExt;
+    use std::process::{Command, Stdio};
+    let system = std::env::var_os("SystemRoot").ok_or("Windows system directory unavailable")?;
+    let executable = std::path::PathBuf::from(system)
+        .join(r"System32\WindowsPowerShell\v1.0\powershell.exe");
+    let mut child = Command::new(executable)
+        .args(["-NoProfile", "-NonInteractive", "-Command", r#"
+            $ErrorActionPreference = 'Stop'
+            Add-Type -AssemblyName System.Speech
+            [Console]::InputEncoding = [Text.Encoding]::UTF8
+            $voice = [System.Speech.Synthesis.SpeechSynthesizer]::new()
+            $audio = [IO.MemoryStream]::new()
+            $voice.SetOutputToWaveStream($audio)
+            $voice.Speak([Console]::In.ReadToEnd())
+            $voice.SetOutputToNull()
+            $audio.WriteTo([Console]::OpenStandardOutput())
+        "#])
+        .creation_flags(0x08000000)
+        .stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null())
+        .spawn().map_err(|e| e.to_string())?;
+    child.stdin.take().ok_or("Missing voice pipe")?.write_all(text.as_bytes()).map_err(|e| e.to_string())?;
+    let output = child.wait_with_output().map_err(|e| e.to_string())?;
+    if !output.status.success() || !output.stdout.starts_with(b"RIFF") {
+        return Err("Windows voice unavailable".into());
+    }
+    Ok(output.stdout)
 }
 
 #[tauri::command]

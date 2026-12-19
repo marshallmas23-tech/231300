@@ -23,7 +23,9 @@ export interface TrackerDeps {
 }
 
 export function toDataUrl(data: string): string {
-  return data.startsWith("data:") ? data : `data:image/png;base64,${data}`;
+  if (data.startsWith("data:")) return data;
+  const mime = data.startsWith("/9j/") ? "image/jpeg" : "image/png";
+  return `data:${mime};base64,${data}`;
 }
 
 export class ScreenTracker {

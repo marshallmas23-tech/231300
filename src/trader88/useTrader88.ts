@@ -25,7 +25,7 @@ import { TradeTape, mergeTradesIntoCandles, niceStep, volumeAtPrice } from "./ta
 import { collectEvidence, type Evidence } from "./evidence";
 import type { Candle, FeedStatus, Highlight, Instrument, ScreenInstrument, Segment } from "./types";
 
-export type AskState = "idle" | "listening" | "capturing" | "thinking" | "speaking" | "error";
+export type AskState = "idle" | "listening" | "transcribing" | "capturing" | "thinking" | "speaking" | "error";
 
 export interface Turn {
   id: number;
@@ -34,6 +34,8 @@ export interface Turn {
   screenSource: "tracked" | "screens" | "none";
   fallback: boolean;
   error?: string;
+  /** Market and timeframe for drawings produced from ADA Trader's own chart. */
+  drawingChart?: string;
   /** Built locally from trade data (no AI, no screenshot). */
   local?: boolean;
   at: number;
@@ -45,6 +47,7 @@ export const DEMO_MODE = !isTauri || (typeof location !== "undefined" && /[?&]de
 export function useTrader88() {
   const [settings, setSettingsState] = useState<Trader88Settings>(() => loadTrader88Settings());
   const intervalMs = settings.granularity * 1000;
+  const chartKey = `${settings.productId}:${intervalMs}`;
   const instrument: Instrument = useMemo(
     () => ({ exchange: COINBASE_EXCHANGE_ID, symbol: settings.productId }),
     [settings.productId],
@@ -281,14 +284,18 @@ export function useTrader88() {
   ctxRef.current = { candles, levels, vap, pressure, match, feedUsable, instrument, settings, feedStatus: effectiveFeedStatus, intervalMs };
 
   const ask = useCallback(
-    async (question: string) => {
+    async (question: string, chartOnly = false) => {
       const q = question.trim();
       if (!q) return;
       stopSpeaking();
       const id = ++turnId.current;
-      setAskState("capturing");
-      const shot = await trackerRef.current!.imagesForQuestion();
+      if (!chartOnly) setAskState("capturing");
+      const shot = chartOnly
+        ? { images: [], source: "none" as const }
+        : await trackerRef.current!.imagesForQuestion();
+      if (id !== turnId.current) return;
       const c = ctxRef.current;
+      const drawingChart = chartOnly ? `${c.instrument.symbol}:${c.intervalMs}` : undefined;
       setAskState("thinking");
       const statusText =
         c.feedStatus === "live"
@@ -305,13 +312,18 @@ export function useTrader88() {
         candles: c.candles,
         levels: c.levels,
         hasScreenshot: shot.images.length > 0,
-        feed: { usable: c.feedUsable, statusText, match: c.match, pressure: c.pressure, vap: c.vap },
+        chartOnly,
+        feed: { usable: !chartOnly && c.feedUsable, statusText, match: c.match, pressure: c.pressure, vap: c.vap },
       });
       try {
         const raw = await commands.trader88Analyze(prompt, shot.images, null);
         if (id !== turnId.current) return; // superseded by a newer question
-        let analysis = parseAnalysis(raw ?? "", { candles: c.candles, intervalMs: c.intervalMs, feedUsable: c.feedUsable, screenshotAttached: shot.images.length > 0 });
-        if (analysis.screenInstrument) {
+        if (drawingChart && (ctxRef.current.instrument.symbol !== c.instrument.symbol || ctxRef.current.intervalMs !== c.intervalMs)) {
+          setAskState("idle");
+          return;
+        }
+        let analysis = parseAnalysis(raw ?? "", { candles: c.candles, intervalMs: c.intervalMs, feedUsable: !chartOnly && c.feedUsable, screenshotAttached: shot.images.length > 0 });
+        if (!chartOnly && analysis.screenInstrument) {
           setScreenInstrument(analysis.screenInstrument);
           const m = matchInstrument(c.instrument, analysis.screenInstrument);
           if (m.state === "mismatch" && c.feedUsable) {
@@ -320,15 +332,39 @@ export function useTrader88() {
           }
         }
         setTurns((t) => [
-          { id, question: q, segments: analysis.segments, screenSource: shot.source, fallback: analysis.fallback, at: Date.now() },
+          { id, question: q, segments: analysis.segments, screenSource: shot.source, fallback: analysis.fallback, at: Date.now(), drawingChart },
           ...t,
         ].slice(0, 20));
         playSegments(analysis.segments);
       } catch (e) {
         if (id !== turnId.current) return;
         const msg = String(e instanceof Error ? e.message : e);
+        if (drawingChart && (ctxRef.current.instrument.symbol !== c.instrument.symbol || ctxRef.current.intervalMs !== c.intervalMs)) {
+          setAskState("idle");
+          return;
+        }
+        if (drawingChart && /api key.*not configured/i.test(msg) && c.candles.length) {
+          const bars = c.candles.slice(-120);
+          const start = bars[0].open;
+          const end = bars[bars.length - 1].close;
+          const segments: Segment[] = [{
+            id: "chart-move", section: "context", source: "interpretation",
+            text: `Across the last ${bars.length} candles, ${c.instrument.symbol} moved from ${start} to ${end} (${((end / start - 1) * 100).toFixed(2)}%).`,
+          }];
+          for (const level of c.levels.filter(l => l.kind === "range_low" || l.kind === "range_high")) {
+            const label = level.kind === "range_low" ? "Range low" : "Range high";
+            segments.push({
+              id: level.kind, section: "levels", source: "interpretation",
+              text: `${label} at ${level.price} is a possible ${level.kind === "range_low" ? "support" : "resistance"} level.`,
+              highlight: { kind: "level", price: level.price, label },
+            });
+          }
+          setTurns(t => [{ id, question: q, segments, screenSource: shot.source, drawingChart, local: true, fallback: false, at: Date.now() }, ...t].slice(0, 20));
+          playSegments(segments);
+          return;
+        }
         setTurns((t) => [
-          { id, question: q, segments: [], screenSource: shot.source, fallback: true, error: msg, at: Date.now() },
+          { id, question: q, segments: [], screenSource: shot.source, drawingChart, fallback: true, error: msg, at: Date.now() },
           ...t,
         ]);
         setAskState("error");
@@ -343,19 +379,25 @@ export function useTrader88() {
     try {
       await commands.startRecording();
       setAskState("listening");
+      return true;
     } catch (e) {
       setAskState("error");
       setTurns((t) => [{ id: ++turnId.current, question: "Voice question", segments: [], screenSource: "none", fallback: true, error: `The microphone didn't start. Check that ClickyX can use your mic. (${String(e)})`, at: Date.now() }, ...t]);
+      return false;
     }
   }, [stopSpeaking]);
 
   const stopListening = useCallback(async () => {
+    setAskState("transcribing");
     try {
       const text = await commands.stopRecording();
-      if (text && text.trim()) await ask(text);
-      else setAskState("idle");
-    } catch {
-      setAskState("idle");
+      if (!text?.trim()) throw new Error("No speech recognized. Hold the button while speaking and try again.");
+      const chartOnly = /\b(chart|trend|support|resistance|levels|candles?|momentum)\b/i.test(text)
+        && !/\b(screen|broker|window|desktop)\b/i.test(text);
+      await ask(text, chartOnly);
+    } catch (error) {
+      setAskState("error");
+      setTurns(t => [{ id: ++turnId.current, question: "Voice question", segments: [], screenSource: "none", fallback: true, error: `Voice transcription failed: ${String(error)}`, at: Date.now() }, ...t].slice(0, 20) as Turn[]);
     }
   }, [ask]);
 
@@ -431,6 +473,7 @@ export function useTrader88() {
     askState,
     activeSegmentId,
     activeHighlight,
+    chartKey,
     setActiveHighlight,
     evidence,
     closeEvidence: () => setEvidence(null),

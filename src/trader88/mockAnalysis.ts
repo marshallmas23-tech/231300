@@ -26,6 +26,21 @@ export function mockTrader88Analysis(prompt: string): string {
   const below = levels.filter((p) => p < lc).sort((a, b) => b - a)[0] ?? Math.min(...rows.map((r) => r[3]));
   const big = rows.slice(-20).reduce((a, r) => (r[2] - r[3] > a[2] - a[3] ? r : a), rows[rows.length - 1]);
   const fmt = (n: number) => "$" + n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const question = prompt.match(/^USER QUESTION: (.*)$/m)?.[1] ?? "";
+  if (/\b(read|understand|teach|walk me through|explain)\b/i.test(question) && /\b(charts?|candles?|candlesticks?)\b/i.test(question)) {
+    // The newest candle can still change. Use the one immediately before it.
+    const [time, open, high, low, close] = rows[rows.length - 2];
+    const direction = close > open ? "closed higher (green)" : close < open ? "closed lower (red)" : "closed where it opened";
+    return JSON.stringify({
+      screen_instrument: null,
+      segments: [
+        { section: "context", source: "screen", text: "Read from left to right. Each candle covers one time interval. Start with the highlighted candle, just before the newest one.", highlight: { kind: "candle", time, label: "Start here" } },
+        { section: "context", source: "screen", text: "The thick body shows where price opened and closed. This candle opened at " + fmt(open) + " and " + direction + " at " + fmt(close) + ".", highlight: { kind: "candle", time, label: "Open and close" } },
+        { section: "context", source: "screen", text: "The thin lines are called wicks. The top marks the high of " + fmt(high) + " and the bottom marks the low of " + fmt(low) + ".", highlight: { kind: "candle", time, label: "High and low" } },
+        { section: "observations", source: "interpretation", text: "Now try the next candle. Is its price above or below where it opened? Its color can still change until the interval ends.", highlight: { kind: "candle", time: lt, label: "Your turn" } },
+      ],
+    });
+  }
   const segments = [
     { section: "context", source: "screen", text: `Your chart shows the price ${up ? "slowly going up" : "slowly going down"} over the last few minutes. It is now near ${fmt(lc)}.`, highlight: { kind: "candle", time: lt, label: "Now" } },
     { section: "context", source: "interpretation", text: "This tall candle is where the last big move happened. One possible reason it matters: it may have set the range the price is stuck in now.", highlight: { kind: "candle", time: big[0], label: "Big move" } },
@@ -37,9 +52,9 @@ export function mockTrader88Analysis(prompt: string): string {
   if (feedUsable) {
     const m = prompt.match(/That is (\d+)% buyers/);
     if (m) {
-      segments.push({ section: "observations", source: "feed", text: `Live trades show buyers made ${m[1]}% of the pushing in the last 30 seconds.`, highlight: { kind: "zone", low: Math.min(lc, prev[4]), high: Math.max(lc, prev[4]) || lc + 1, from_time: rows[rows.length - 2][0], to_time: lt, label: "Last 30 seconds" } } as never);
+      segments.push({ section: "observations", source: "feed", text: `Simulated trades show buyers made ${m[1]}% of the pushing in the last 30 seconds.`, highlight: { kind: "zone", low: Math.min(lc, prev[4]), high: Math.max(lc, prev[4]) || lc + 1, from_time: rows[rows.length - 2][0], to_time: lt, label: "Last 30 seconds" } } as never);
     }
   }
   segments.push({ section: "observations", source: "interpretation", text: "Tip: wait for a candle to finish at that price. Don't react to the first touch." } as never);
-  return "```json\n" + JSON.stringify({ screen_instrument: { exchange: "Coinbase", symbol: "BTC-USD", timeframe: "1m" }, segments }) + "\n```";
+  return "```json\n" + JSON.stringify({ screen_instrument: null, segments }) + "\n```";
 }

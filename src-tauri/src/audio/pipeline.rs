@@ -209,7 +209,7 @@ impl VoicePipeline {
         let sample_rate = self.sample_rate;
         self.emit_event("processing-start", serde_json::json!({}));
         let result =
-            block_on_bg(async { stt::transcribe(&audio_data, &stt_cfg, sample_rate).await });
+            block_on_bg(async { stt::transcribe_recording(&audio_data, &stt_cfg, sample_rate).await });
         self.emit_event("processing-end", serde_json::json!({}));
 
         match &result {
@@ -237,6 +237,10 @@ impl VoicePipeline {
                 .state
                 .lock()
                 .map_err(|e| format!("State lock error: {e}"))?;
+            // A background announcement must never overwrite a held microphone.
+            if matches!(*state, PipelineState::Listening | PipelineState::Processing) {
+                return Err("Voice input is active".into());
+            }
             *state = PipelineState::Speaking;
         }
 

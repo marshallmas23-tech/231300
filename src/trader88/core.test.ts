@@ -10,12 +10,30 @@ import {
   type SocketLike,
 } from "./coinbase";
 import { TradeTape, mergeTradesIntoCandles, niceStep, volumeAtPrice } from "./tape";
-import { computeLevels } from "./levels";
+import { computeLevels, momentumRibbon } from "./levels";
+import { mockTrader88Analysis } from "./mockAnalysis";
 import { buildAnalysisPrompt } from "./prompt";
 import { parseAnalysis, snapTime } from "./response";
 import { collectEvidence, replayFrame } from "./evidence";
 import { estimateSpeechMs, speakSegments } from "./speech";
-import { ScreenTracker } from "./screenTracker";
+import { ScreenTracker, toDataUrl } from "./screenTracker";
+
+it("shows momentum after warm-up and keeps earlier values fixed on reversal", () => {
+  const bars = Array.from({ length: 21 }, (_, i) => ({
+    time: i * 60000, open: i + 1, high: i + 1, low: i + 1, close: i + 1,
+    buyVolume: 0, sellVolume: 0, volume: 0,
+  }));
+  const initial = momentumRibbon(bars);
+  expect(initial.slice(0, 20).every(point => point.direction === 0)).toBe(true);
+  expect(initial[20].direction).toBe(1);
+  const reversed = momentumRibbon([...bars, ...bars.slice().reverse()]);
+  expect(reversed.slice(0, 21)).toEqual(initial);
+  expect(reversed.at(-1)?.direction).toBe(-1);
+});
+
+it("labels native JPEG captures correctly for vision providers", () => {
+  expect(toDataUrl("/9j/4A==")).toBe("data:image/jpeg;base64,/9j/4A==");
+});
 import { DEFAULT_TRADER88_SETTINGS, loadTrader88Settings, saveTrader88Settings, TRADER88_STORAGE_KEY } from "./settings";
 import { explainPressure } from "./shift";
 import { computePressure } from "./pressure";
@@ -212,6 +230,20 @@ describe("prompt + response contract", () => {
     levels: computeLevels(cs),
     hasScreenshot: true,
   };
+
+  it("teaches from the selected practice chart without claiming to see another screen", () => {
+    const prompt = buildAnalysisPrompt({
+      ...base,
+      question: "can you set a show me how to read the chart",
+      instrument: { exchange: "coinbase", symbol: "ETH-USD" },
+      feed: { usable: false, statusText: "off", match: { state: "unverified", reason: "" }, pressure: null, vap: [] },
+    });
+    const lesson = parseAnalysis(mockTrader88Analysis(prompt), { candles: cs, intervalMs: MIN, feedUsable: false, screenshotAttached: true });
+    expect(lesson.screenInstrument).toBeNull();
+    expect(lesson.segments[0].highlight).toMatchObject({ kind: "candle", time: cs[28].time });
+    expect(lesson.segments[2].text).toContain("wicks");
+    expect(lesson.segments[3].highlight).toMatchObject({ kind: "candle", time: cs[29].time });
+  });
 
   it("forbids orders and tells the model not to use feed source without a usable feed", () => {
     const p = buildAnalysisPrompt({

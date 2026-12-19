@@ -716,6 +716,7 @@ pub fn run() {
             commands::open_agent_hud,
             commands::open_trader88_window,
             commands::trader88_analyze,
+            commands::trader88_ibkr_snapshot,
             commands::agent_attach_files,
             commands::test_mcp_server,
             commands::get_3d_model_task,

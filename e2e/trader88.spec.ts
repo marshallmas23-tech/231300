@@ -20,7 +20,19 @@ async function chartPoint(page: Page, pos: { x: number; y: number }) {
 test.describe("ADA Trader window", () => {
   test.beforeEach(async ({ page }) => {
     await page.goto("/trader88.html");
-    await expect(page.getByTestId("t88-feed-status")).toContainText("Live trades: On", { timeout: 20_000 });
+    await expect(page.getByTestId("t88-feed-status")).toContainText("Simulated trades: On", { timeout: 20_000 });
+  });
+
+  test("a first chart lesson works after the preview server disconnects", async ({ page, context }) => {
+    await context.setOffline(true);
+    try {
+      const input = page.getByTestId("t88-input");
+      await input.fill("Can you show me how to read the chart?");
+      await input.press("Enter");
+      await expect(page.getByTestId("t88-segment").filter({ hasText: "wicks" })).toBeVisible();
+    } finally {
+      await context.setOffline(false);
+    }
   });
 
   test("voice question → synchronized explanation, chart highlight and clickable evidence", async ({ page }) => {

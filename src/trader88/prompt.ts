@@ -17,6 +17,7 @@ export interface PromptInput {
   levels: readonly Level[];
   /** Whether a screenshot of the user's trading app is attached. */
   hasScreenshot: boolean;
+  chartOnly?: boolean;
   feed: {
     usable: boolean;
     statusText: string;
@@ -49,7 +50,7 @@ export function buildAnalysisPrompt(p: PromptInput): string {
   const rows = candles
     .map(
       (c) =>
-        `${c.time},${c.open},${c.high},${c.low},${c.close},${round(c.volume)},${round(c.buyVolume)},${round(c.sellVolume)}`,
+        `${c.time},${c.open},${c.high},${c.low},${c.close},${round(c.volume)},${round(p.chartOnly ? 0 : c.buyVolume)},${round(p.chartOnly ? 0 : c.sellVolume)}`,
     )
     .join("\n");
   const levels = p.levels.map((l) => `${l.price} (${l.kind}, ${l.touches} touches)`).join("\n") || "(none)";
@@ -89,6 +90,7 @@ STRICT RULES
   • "interpretation" = your reading; phrase it as a possibility ("one possible reason is…"), never as certainty.
 - When buyers are pushing hard but the price is flat, give both numbers and say sellers quietly absorbing the buying is ONE possible reason, not the only one.
 - Use highlights generously so the chart follows your voice: candle times must be a t value from CANDLES; prices must be on the chart's scale.
+${p.chartOnly ? "- Analyze only the selected ADA Trader chart. Explain the trend from the actual candles, and mark the clearest support and resistance as level or zone highlights. Use candidate levels or actual candle highs and lows as anchors. Include a conditional setup if the data supports one. Say when the candles don't support a clear level or trend. Return null for screen_instrument." : ""}
 - PLAIN LANGUAGE: write for an average American adult at a 6th–8th grade reading level. Use short sentences (about 15 words or fewer) and everyday words. Say "buyers pushed the price up" instead of "aggressive buy-side flow". Avoid jargon such as liquidity, bps, VWAP, confluence, order flow, invalidation, absorption, delta or R:R. If a trading word is truly needed (support, resistance, candle, breakout, absorption), explain it in a few simple words the first time, e.g. "support, a price where buyers stepped in before". Write prices like "$97,250". Say "a possible setup" or "one idea", never "you should".
 - Each segment's text: 1–2 short spoken sentences, under 30 words, no markdown, no bracket tags like [POINT].
 - Highlight labels: 1–3 plain words, e.g. "Price floor", "Price ceiling", "Big drop", "Now".
