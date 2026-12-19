@@ -798,6 +798,10 @@ export const commands = {
   listSkills: () => invoke<SkillInfo[]>("list_skills"),
 
   // Screen
+  traderDisplays: () => invoke<number[]>("trader_displays"),
+  traderFrame: (id: number) => invoke<ScreenImage>("trader_frame", { id }),
+  traderMark: (id: number, mark: import("./trader88/guide").Mark | null) =>
+    invoke<void>("trader_mark", { id, mark }),
   captureScreens: () => invoke<ScreenImage[]>("capture_screens"),
   captureCursorScreen: () => invoke<ScreenImage>("capture_cursor_screen"),
   captureFocusedWindow: () => invoke<ScreenImage | null>("capture_focused_window"),

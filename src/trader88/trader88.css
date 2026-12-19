@@ -116,3 +116,19 @@ button, select, input { font: inherit; color: inherit; }
 .t88-glossary dl { margin: 6px 0 0; display: flex; flex-direction: column; gap: 6px; }
 .t88-glossary dt { font-weight: 600; }
 .t88-glossary dd { margin: 0; color: #8b949e; }
+
+.t88-frames { background: #10161e; border-bottom: 1px solid #29333f; padding: 7px 14px 10px; }
+.t88-frame-head, .t88-frame-edit { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; font-size: 12px; color: #a3afbf; }
+.t88-frame-head strong { color: #e4eaf2; font-size: 13px; }
+.t88-frames button { cursor: pointer; border: 0; color: #83bdff; background: transparent; padding: 2px 5px; }
+.t88-frame-head button, .t88-frame-edit button { margin-left: auto; }
+.t88-frame-list { margin-top: 6px; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 6px; }
+.t88-frame-list button { display: flex; align-items: center; justify-content: space-between; gap: 3px; flex-wrap: wrap; padding: 7px 9px; background: #161f29; border: 1px solid #2c3845; border-radius: 6px; color: #e1e9f4; font-size: 12px; }
+.t88-frame-list button:hover { background: #223140; }
+.t88-frame-list button[aria-pressed=true] { border-color: #69b1ff; background: #192c40; }
+.t88-frame-list span { color: #a4afba; font-size: 11px; }
+.t88-frame-list [data-signal=Bullish] { color: #20edbb; }
+.t88-frame-list [data-signal=Bearish] { color: #ff7482; }
+.t88-frame-edit { padding-top: 9px; }
+.t88-frame-edit label { display: flex; align-items: center; gap: 3px; color: #e1e9f4; }
+.t88-frame-edit input { accent-color: #62acf8; }

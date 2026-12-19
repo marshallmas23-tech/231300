@@ -10,8 +10,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { commands, isTauri, listen } from "../bindings";
-import { CoinbaseTradeFeed, COINBASE_EXCHANGE_ID, candlesUrl, parseCoinbaseCandles, type SocketLike } from "./coinbase";
-import { DemoSocket, demoCandles } from "./demoFeed";
+import { CoinbaseTradeFeed, COINBASE_EXCHANGE_ID, type SocketLike } from "./coinbase";
+import { baseInterval, candleQuery, groupCandles } from "./timeframes";
+import { DemoSocket } from "./demoFeed";
 import { computeLevels } from "./levels";
 import { feedUsableForChart, matchInstrument } from "./instrument";
 import { computePressure, detectShift, fmtPrice, type PressureReading } from "./pressure";
@@ -23,7 +24,7 @@ import { explainPressure } from "./shift";
 import { makeTtsSpeaker, speakSegments, type SpeechHandle } from "./speech";
 import { TradeTape, mergeTradesIntoCandles, niceStep, volumeAtPrice } from "./tape";
 import { collectEvidence, type Evidence } from "./evidence";
-import type { Candle, FeedStatus, Highlight, Instrument, ScreenInstrument, Segment } from "./types";
+import type { FeedStatus, Highlight, Instrument, ScreenInstrument, Segment } from "./types";
 
 export type AskState = "idle" | "listening" | "transcribing" | "capturing" | "thinking" | "speaking" | "error";
 
@@ -54,7 +55,8 @@ export function useTrader88() {
   );
 
   const updateSettings = useCallback((patch: Partial<Trader88Settings>) => {
-    setSettingsState((prev) => saveTrader88Settings({ ...prev, ...patch }));
+    setSettingsState(saveTrader88Settings({ ...loadTrader88Settings(), ...patch }));
+    window.dispatchEvent(new Event("clickyx:trader88-settings"));
   }, []);
 
   // Keep in sync with the main window's settings card.
@@ -63,21 +65,17 @@ export function useTrader88() {
       if (e.key === TRADER88_STORAGE_KEY) setSettingsState(loadTrader88Settings());
     };
     window.addEventListener("storage", onStorage);
-    return () => window.removeEventListener("storage", onStorage);
+    const reload = () => setSettingsState(loadTrader88Settings());
+    window.addEventListener("clickyx:trader88-settings", reload);
+    return () => {
+      window.removeEventListener("storage", onStorage);
+      window.removeEventListener("clickyx:trader88-settings", reload);
+    };
   }, []);
 
   // ── Chart candles (public REST; demo data in the browser preview) ─────────
-  const candlesQuery = useQuery({
-    queryKey: ["trader88-candles", settings.productId, settings.granularity, DEMO_MODE],
-    queryFn: async (): Promise<Candle[]> => {
-      if (DEMO_MODE) return demoCandles(settings.granularity);
-      const res = await fetch(candlesUrl(settings.productId, settings.granularity));
-      if (!res.ok) throw new Error(`Coinbase candles HTTP ${res.status} for ${settings.productId}`);
-      return parseCoinbaseCandles(await res.json());
-    },
-    refetchInterval: 60_000,
-    staleTime: 30_000,
-  });
+  const sourceInterval = baseInterval(settings.granularity);
+  const candlesQuery = useQuery(candleQuery(settings.productId, sourceInterval, DEMO_MODE));
 
   // ── Live trade feed ───────────────────────────────────────────────────────
   const tapeRef = useRef(new TradeTape());
@@ -191,7 +189,7 @@ export function useTrader88() {
   );
 
   const candles = useMemo(() => {
-    const base = candlesQuery.data ?? [];
+    const base = groupCandles(candlesQuery.data ?? [], intervalMs / 1000);
     if (!base.length) return base;
     const from = base[0].time;
     return mergeTradesIntoCandles(base, tapeRef.current.between(from, Infinity), intervalMs);
@@ -464,6 +462,7 @@ export function useTrader88() {
     feedUsable,
     feedSince: feedSinceRef.current,
     tapeSize: tapeRef.current.size,
+    latestTrade: tapeRef.current.all().at(-1),
     match,
     screenInstrument,
     pressure,

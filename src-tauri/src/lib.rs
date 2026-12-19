@@ -511,6 +511,15 @@ pub fn run() {
             }
             overlay::start_hotplug_poll(handle.clone(), "src/overlay/index.html");
 
+            if std::env::args_os().any(|arg| arg == "--ada-trader") {
+                let trader_app = handle.clone();
+                tauri::async_runtime::spawn(async move {
+                    if let Err(err) = commands::open_trader88_window(trader_app).await {
+                        log::warn!("Could not open ADA Trader: {err}");
+                    }
+                });
+            }
+
             // Start bridge server on separate thread (P0-T1: shared,
             // hot-reloadable auth settings — token rotation applies immediately).
             let bridge_auth = crate::bridge_auth::SharedAuthSettings::new(
@@ -716,6 +725,9 @@ pub fn run() {
             commands::open_agent_hud,
             commands::open_trader88_window,
             commands::trader88_analyze,
+            commands::trader_displays,
+            commands::trader_frame,
+            commands::trader_mark,
             commands::trader88_ibkr_snapshot,
             commands::agent_attach_files,
             commands::test_mcp_server,

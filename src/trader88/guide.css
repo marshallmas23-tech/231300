@@ -1,0 +1,4 @@
+.t88-mark {position:absolute;box-sizing:border-box;z-index:99999;pointer-events:none;border:3px solid #48ffdb;border-radius:9px;background:#22ffd51a;box-shadow:0 0 15px #00edc880,inset 0 0 12px #00edc860;animation:t88glow 1s ease-in-out infinite alternate}
+.t88-mark span {position:absolute;padding:4px 9px;background:#48ffdb;color:#012b28;font:600 14px system-ui;white-space:nowrap;border-radius:5px}
+@keyframes t88glow {to {box-shadow:0 0 0 7px #36ffd444,0 0 24px #00edc8}}
+@media (prefers-reduced-motion:reduce){.t88-mark{animation:none}}

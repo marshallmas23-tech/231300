@@ -102,7 +102,7 @@ function SplashScreen() {
 }
 
 // ── Inner app — has access to AppContext ───────────────────────────────────────
-function AppInner() {
+function AppInner({ embedded }: { embedded: boolean }) {
   const { t } = useTranslation();
   const { activeTab, tabTransition, setActiveTab, toasts, dismissToast, showToast, requestSection } =
     useAppContext();
@@ -139,6 +139,7 @@ function AppInner() {
 
   // focus animation
   useEffect(() => {
+    if (embedded) return;
     let unlisten: (() => void) | null = null;
     getCurrentWindow()
       .onFocusChanged(({ payload: focused }) => {
@@ -146,7 +147,7 @@ function AppInner() {
       })
       .then((fn) => { unlisten = fn; });
     return () => { if (unlisten) unlisten(); };
-  }, []);
+  }, [embedded]);
 
   // theme sync (variant-aware: stored color variant wins)
   useEffect(() => {
@@ -319,7 +320,7 @@ function AppInner() {
 
         {/* F-010: Panel drag region / titlebar */}
         <div 
-          className="app-titlebar" 
+          style={embedded ? {display:"none"} : undefined} className="app-titlebar" 
           data-tauri-drag-region
           onPointerDown={(e) => {
             if (e.target === e.currentTarget || (e.target as HTMLElement).classList.contains('app-title')) {
@@ -413,7 +414,7 @@ function AppInner() {
         </div>
       </div>
 
-      {showOnboarding && (
+      {!embedded && showOnboarding && (
         <OnboardingWizard
           onComplete={finishOnboarding}
           onSkip={finishOnboarding}
@@ -436,11 +437,11 @@ function AppInner() {
 }
 
 // ── Root ───────────────────────────────────────────────────────────────────────
-export default function App() {
+export default function App({ embedded = false }: { embedded?: boolean }) {
   return (
     <ErrorBoundary>
       <AppProvider>
-        <AppInner />
+        <AppInner embedded={embedded} />
       </AppProvider>
     </ErrorBoundary>
   );

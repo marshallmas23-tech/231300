@@ -81,7 +81,7 @@ fn with_capture_guide<T>(result: Result<T, String>) -> Result<T, String> {
     })
 }
 
-fn capture_monitor(monitor: &Monitor) -> Result<ScreenImage, String> {
+pub(crate) fn capture_monitor(monitor: &Monitor) -> Result<ScreenImage, String> {
     let id = monitor.id().map_err(|e| format!("monitor id: {e}"))?;
     let width = monitor.width().map_err(|e| format!("monitor width: {e}"))?;
     let height = monitor

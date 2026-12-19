@@ -1,0 +1,19 @@
+.t88-workspace {height:100%;display:flex;flex-direction:column;position:relative;background:#0b0f14;color:#e6edf3}
+.t88-workspace>.t88-app {flex:1;min-height:0}
+.t88-strip {height:42px;flex:none;display:flex;gap:8px;align-items:center;padding:0 14px;background:#111923;border-bottom:1px solid #293746;box-sizing:border-box}
+.t88-strip button,.t88-guide :is(button,select,input) {background:#172534;border:1px solid #354657;border-radius:6px;padding:5px 10px;color:#e6edf3;cursor:pointer;font:13px system-ui}
+.t88-strip button[aria-pressed=true],.t88-guide button:hover {background:#154543;border-color:#26c5aa}
+.t88-strip button:last-child {margin-left:auto}
+.t88-dock {display:flex;flex-direction:column;position:absolute;right:0;bottom:0;top:42px;width:min(430px,100%);background:#10171f;z-index:100;box-shadow:-8px 4px 32px #0008;border-left:1px solid #354657;overflow:hidden}
+.t88-dock .app-container {min-height:0;flex:1}
+.t88-notice {padding:8px 14px;color:#ffcf82;font-size:12px}
+.t88-guide {padding:18px;overflow:auto;line-height:1.5}
+.t88-guide p {margin:12px 0;color:#b6c5d5}
+.t88-guide h3 {margin:18px 0 10px}
+.t88-guide select {margin-right:10px}
+.t88-guide input {width:100%;cursor:text;box-sizing:border-box}
+.t88-guide button.t88-preview {display:block;position:relative;padding:0;border:0;width:100%;cursor:crosshair;overflow:hidden}
+.t88-preview img {display:block;width:100%}
+.t88-guide [role=alert] {color:#ffc880}
+.t88-guide [role=status] {color:#65edce}
+.t88-guide button:disabled {opacity:.65;cursor:wait}

@@ -4,20 +4,21 @@
  * the assistant highlights while it explains — plus clickable evidence and the
  * pressure meter. Analysis only: no order entry exists anywhere in this UI.
  */
+import { Workspace } from "./Workspace";
 import { useMemo, useRef, useState } from "react";
 import { Chart, hlKey, IndicatorLegend } from "./components/Chart";
 import { EvidenceDrawer, Explanation, PressureMeter } from "./components/Panels";
 import { DEMO_MODE, useTrader88, type AskState } from "./useTrader88";
 import type { Highlight } from "./types";
+import { frames } from "./timeframes";
+import { TimeframeDashboard } from "./TimeframeDashboard";
 import { IbkrChart } from "./IbkrChart";
 
 const PRODUCTS = ["BTC-USD", "ETH-USD", "SOL-USD", "XRP-USD", "DOGE-USD", "LTC-USD", "AVAX-USD", "LINK-USD"];
-const GRANULARITIES: [number, string][] = [
-  [60, "1-minute candles"],
-  [300, "5-minute candles"],
-  [900, "15-minute candles"],
-  [3600, "1-hour candles"],
-];
+const GRANULARITIES = frames.map(([seconds, label]) => {
+  const unit = seconds >= 86400 ? "day" : seconds >= 3600 ? "hour" : "minute";
+  return [seconds, label.slice(0, -1) + "-" + unit + " candles"] as const;
+});
 
 const ASK_LABEL: Record<AskState, string> = {
   idle: "Hold to ask a question",
@@ -31,9 +32,9 @@ const ASK_LABEL: Record<AskState, string> = {
 
 export default function TraderApp() {
   const [stockMode, setStockMode] = useState(false);
-  return stockMode
+  return <Workspace>{stockMode
     ? <IbkrChart onBack={() => setStockMode(false)} />
-    : <CoinbaseChart onOpenStocks={() => setStockMode(true)} />;
+    : <CoinbaseChart onOpenStocks={() => setStockMode(true)} />}</Workspace>;
 }
 
 function CoinbaseChart({ onOpenStocks }: { onOpenStocks(): void }) {
@@ -140,6 +141,9 @@ function CoinbaseChart({ onOpenStocks }: { onOpenStocks(): void }) {
           )}
         </div>
       </header>
+      <TimeframeDashboard symbol={e.settings.productId} demo={DEMO_MODE} selected={e.settings.granularity}
+        onSelect={granularity => e.updateSettings({ granularity })} candles={e.candles}
+        trade={e.feedStatus === "live" ? e.latestTrade : undefined} unavailable={!!e.candlesError} />
 
       {e.match.state === "mismatch" && (
         <div className="t88-banner" data-testid="t88-mismatch">
@@ -160,6 +164,7 @@ function CoinbaseChart({ onOpenStocks }: { onOpenStocks(): void }) {
             <div className="t88-empty">Loading the chart…</div>
           ) : (
             <Chart
+              key={e.chartKey}
               candles={e.candles}
               intervalMs={e.intervalMs}
               levels={e.levels}

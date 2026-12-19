@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, useCallback, memo, Component, ReactNode } 
 import { useTranslation } from "react-i18next";
 import { listen } from "../bindings";
 import "./overlay.css";
+import { DesktopMark } from "../trader88/GuideMark";
 
 const DEFAULT_ACCENT = "#4fc3f7";
 
@@ -670,6 +671,7 @@ function OverlayAppInner() {
       className="overlay-container"
       style={{ ["--accent" as never]: accent } as React.CSSProperties}
     >
+      <DesktopMark />
       {/* F-014: Always-listening indicator — top-right corner */}
       {alwaysListening && <AlwaysListeningIndicator accent={accent} />}
 

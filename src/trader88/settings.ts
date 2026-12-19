@@ -1,3 +1,4 @@
+import { frames } from "./timeframes";
 /**
  * ADA Trader mode settings — local-first (localStorage), shared between the
  * main ClickyX window and the ADA Trader window via the `storage` event.
@@ -61,7 +62,7 @@ function sanitize(s: Trader88Settings): Trader88Settings {
   return {
     enabled: s.enabled === true,
     productId: /^[A-Z0-9]{2,10}-[A-Z0-9]{2,6}$/.test(product) ? product : DEFAULT_TRADER88_SETTINGS.productId,
-    granularity: [60, 300, 900, 3600].includes(Number(s.granularity)) ? Number(s.granularity) : 60,
+    granularity: frames.some(([seconds]) => seconds === Number(s.granularity)) ? Number(s.granularity) : 60,
     answerVoice: s.answerVoice !== false,
     announceShifts: s.announceShifts === true,
     desktopCaptions: s.desktopCaptions !== false,

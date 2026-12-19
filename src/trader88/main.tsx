@@ -5,6 +5,8 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import "../i18n";
+import "../styles/theme.css";
 import TraderApp from "./TraderApp";
 import "./trader88.css";
 
