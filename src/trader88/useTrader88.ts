@@ -46,6 +46,14 @@ export interface Turn {
 /** True in the browser preview / Playwright (no Tauri): use demo market data. */
 export const DEMO_MODE = !isTauri || (typeof location !== "undefined" && /[?&]demo=1/.test(location.search));
 
+/** "1-minute", "4-hour", "1-day" — plain names for candle sizes. */
+function frameName(intervalMs: number): string {
+  const min = Math.round(intervalMs / 60_000);
+  if (min >= 1440 && min % 1440 === 0) return `${min / 1440}-day`;
+  if (min >= 60 && min % 60 === 0) return `${min / 60}-hour`;
+  return `${min}-minute`;
+}
+
 export function useTrader88() {
   const [settings, setSettingsState] = useState<Trader88Settings>(() => loadTrader88Settings());
   const intervalMs = settings.granularity * 1000;
@@ -315,14 +323,17 @@ export function useTrader88() {
           const detail = collectEvidence(highlight,{tape:tapeRef.current,candles:data.candles,
             intervalMs:data.intervalMs,feedUsable:data.feedUsable,feedSince:feedSinceRef.current});
           const change = bar.close - bar.open;
-          const move = change > 0 ? "rose" : change < 0 ? "fell" : "was flat";
+          const pct = bar.open ? Math.abs((change / bar.open) * 100) : 0;
+          const move = pct < 0.005 ? "was flat" : change > 0 ? "rose " + pct.toFixed(2) + "%" : "fell " + pct.toFixed(2) + "%";
+          const frame = frameName(data.intervalMs);
           const live = bar.time + data.intervalMs > Date.now();
-          const stamp = new Date(bar.time).toLocaleTimeString([], {hour:"numeric",minute:"2-digit"});
+          const stamp = data.intervalMs >= 86_400_000
+            ? new Date(bar.time).toLocaleDateString([], {month:"short",day:"numeric"})
+            : new Date(bar.time).toLocaleTimeString([], {hour:"numeric",minute:"2-digit"});
           segments.push({id:"candle",source:"feed",section:"context",highlight,
-            text: data.instrument.symbol + " at " + stamp + " (" + data.intervalMs/60000 + " min) " + move +
-              (bar.open ? " " + Math.abs(change/bar.open*100).toFixed(2) + "%" : "") +
-              ". Open " + bar.open + ", high " + bar.high + ", low " + bar.low +
-              (live ? ", latest " : ", close ") + bar.close + ". Volume " + bar.volume.toLocaleString(undefined,{maximumSignificantDigits:6}) +
+            text: "The " + frame + " candle for " + data.instrument.symbol + (data.intervalMs >= 86_400_000 ? " on " : " at ") + stamp + " " + move +
+              ". Open $" + fmtPrice(bar.open) + ", high $" + fmtPrice(bar.high) + ", low $" + fmtPrice(bar.low) +
+              (live ? ", latest $" : ", close $") + fmtPrice(bar.close) + ". Volume " + bar.volume.toLocaleString(undefined,{maximumSignificantDigits:6}) +
               (live ? ". This candle is still forming." : ".")});
           segments.push({id:"trades",section:"observations",source:"feed",
             text: !data.feedUsable ? "Trade breakdown unavailable for this chart." : detail.note || ("Recorded " + detail.trades.length + " trades. Buyer-initiated volume " +

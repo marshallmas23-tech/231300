@@ -37,10 +37,22 @@ test.describe("ADA Trader window", () => {
 
   test("voice question → synchronized explanation, chart highlight and clickable evidence", async ({ page }) => {
     await page.waitForTimeout(3000); // let the feed collect some trades
+    // Chart-only questions answer from ADA Trader's own chart (no screenshot).
     await page.getByTestId("t88-input").fill("What's happening on this chart?");
     await page.getByTestId("t88-input").press("Enter");
+    const chartTurn = page.locator(".t88-explain > .t88-turn").first();
+    await expect(chartTurn.getByTestId("t88-segment").first()).toBeVisible({ timeout: 20_000 });
+    const chartSources = await chartTurn.getByTestId("t88-segment").evaluateAll((els) => els.map((e) => e.getAttribute("data-source")));
+    expect(chartSources).not.toContain("screen");
+    await page.locator(".t88-mic-speaking, .t88-mic-idle").first().waitFor();
+    if (await page.locator(".t88-mic-speaking").count()) await page.getByTestId("t88-mic").dispatchEvent("pointerdown", { isPrimary: true, button: 0 });
 
-    const segs = page.getByTestId("t88-segment");
+    // Questions about the screen look at the user's trading app.
+    await page.getByTestId("t88-input").fill("What's happening on my screen?");
+    await page.getByTestId("t88-input").press("Enter");
+    await expect(page.locator(".t88-explain > .t88-turn").first().locator(".t88-q")).toContainText("my screen", { timeout: 20_000 });
+
+    const segs = page.locator(".t88-explain > .t88-turn").first().getByTestId("t88-segment");
     await expect(segs.first()).toBeVisible({ timeout: 20_000 });
     // Every source label is one of the three distinct kinds.
     const sources = await segs.evaluateAll((els) => els.map((e) => e.getAttribute("data-source")));

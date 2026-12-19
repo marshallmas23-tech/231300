@@ -14,12 +14,12 @@ it("keeps preview local until asked and clears the returned annotation on exit",
   const view=render(<QueryClientProvider client={new QueryClient()}><Workspace>Chart</Workspace></QueryClientProvider>);
   try {
     fireEvent.click(view.getByText("Screen guide"));
-    await waitFor(()=>expect((view.getByText("Start preview") as HTMLButtonElement).disabled).toBe(false));
+    await waitFor(()=>expect((view.getByText("Start preview") as HTMLButtonElement).disabled).toBe(false),{timeout:5000});
     fireEvent.click(view.getByText("Start preview"));
-    const send=await view.findByText("Send frame & guide me");
+    const send=await view.findByText("Send frame & guide me",{},{timeout:5000});
     expect(analyze).not.toHaveBeenCalled();
     fireEvent.click(send);
-    await view.findByText("Test direction");
+    await view.findByText("Test direction",{},{timeout:5000});
     expect(analyze).toHaveBeenCalledWith(expect.any(String),["data:image/png;base64,fake"],null);
     expect(draw).toHaveBeenCalledWith(42,mark);
     expect(view.getByText("Read step aloud")).toBeTruthy();

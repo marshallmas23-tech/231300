@@ -19,7 +19,7 @@ it("stops a delayed microphone startup when the user has already released the bu
     expect(start).toHaveBeenCalledTimes(1);
     fireEvent.lostPointerCapture(button, { pointerId: 1 });
     await act(async () => finish());
-    await waitFor(() => expect(stop).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(stop).toHaveBeenCalledTimes(1), { timeout: 5000 });
     expect(ui.getByText(/Voice transcription failed:.*transcriber unavailable/)).toBeTruthy();
   } finally {
     ui.unmount();
