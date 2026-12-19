@@ -23,30 +23,57 @@ fn guide_monitors(window: &tauri::WebviewWindow) -> Result<Vec<xcap::Monitor>, S
 
 #[tauri::command]
 pub async fn trader_displays(window: tauri::WebviewWindow) -> Result<Vec<u32>, String> {
-    guide_monitors(&window)?.iter().map(|m| m.id().map_err(|e| e.to_string())).collect()
+    guide_monitors(&window)?
+        .iter()
+        .map(|m| m.id().map_err(|e| e.to_string()))
+        .collect()
 }
 
 #[tauri::command]
-pub async fn trader_frame(window: tauri::WebviewWindow, id: u32) -> Result<crate::screen::capture::ScreenImage, String> {
+pub async fn trader_frame(
+    window: tauri::WebviewWindow,
+    id: u32,
+) -> Result<crate::screen::capture::ScreenImage, String> {
     tauri::async_runtime::spawn_blocking(move || {
         let monitors = guide_monitors(&window)?;
-        let monitor = monitors.iter().find(|m| m.id().ok() == Some(id)).ok_or("Display disconnected")?;
+        let monitor = monitors
+            .iter()
+            .find(|m| m.id().ok() == Some(id))
+            .ok_or("Display disconnected")?;
         crate::screen::capture::capture_monitor(monitor)
-    }).await.map_err(|e| e.to_string())?
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
 #[tauri::command]
-pub async fn trader_mark(window: tauri::WebviewWindow, app: AppHandle, id: u32, mark: Option<serde_json::Value>) -> Result<(), String> {
+pub async fn trader_mark(
+    window: tauri::WebviewWindow,
+    app: AppHandle,
+    id: u32,
+    mark: Option<serde_json::Value>,
+) -> Result<(), String> {
     use tauri::Emitter;
     let monitors = guide_monitors(&window)?;
-    let index = monitors.iter().position(|m| m.id().ok() == Some(id)).ok_or("Display disconnected")?;
+    let index = monitors
+        .iter()
+        .position(|m| m.id().ok() == Some(id))
+        .ok_or("Display disconnected")?;
     let label = format!("overlay-{index}");
     if mark.is_some() {
-        let overlay = app.get_webview_window(&label).ok_or("Display overlay unavailable")?;
-        overlay.set_ignore_cursor_events(true).map_err(|e| e.to_string())?;
+        let overlay = app
+            .get_webview_window(&label)
+            .ok_or("Display overlay unavailable")?;
+        overlay
+            .set_ignore_cursor_events(true)
+            .map_err(|e| e.to_string())?;
         overlay.show().map_err(|e| e.to_string())?;
     }
-    app.emit("trader-guide", serde_json::json!({"label": label, "mark": mark})).map_err(|e| e.to_string())
+    app.emit(
+        "trader-guide",
+        serde_json::json!({"label": label, "mark": mark}),
+    )
+    .map_err(|e| e.to_string())
 }
 
 /// Read the local user's market-data-only IBKR helper.

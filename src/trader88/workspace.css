@@ -5,7 +5,7 @@
 .t88-strip button[aria-pressed=true],.t88-guide button:hover {background:#154543;border-color:#26c5aa}
 .t88-strip button:last-child {margin-left:auto}
 .t88-dock {display:flex;flex-direction:column;position:absolute;right:0;bottom:0;top:42px;width:min(430px,100%);background:#10171f;z-index:100;box-shadow:-8px 4px 32px #0008;border-left:1px solid #354657;overflow:hidden}
-.t88-dock .app-container {min-height:0;flex:1}
+.t88-dock .app-container {min-height:0;flex:1;color:var(--text-primary)}
 .t88-notice {padding:8px 14px;color:#ffcf82;font-size:12px}
 .t88-guide {padding:18px;overflow:auto;line-height:1.5}
 .t88-guide p {margin:12px 0;color:#b6c5d5}

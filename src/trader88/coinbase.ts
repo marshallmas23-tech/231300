@@ -35,7 +35,7 @@ export function parseCoinbaseMessage(raw: unknown): CoinbaseMessage {
   try {
     msg = (typeof raw === "string" ? JSON.parse(raw) : raw) as Record<string, unknown>;
   } catch {
-    return { kind: "error", message: "Unparseable feed message" };
+    return { kind: "error", message: "Unparsable feed message" };
   }
   if (!msg || typeof msg !== "object") return { kind: "ignored" };
   const type = msg.type;

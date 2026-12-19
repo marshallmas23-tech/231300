@@ -1,3 +1,8 @@
+// Only the `export_types` example uses specta-typescript; mark it used so the
+// `cargo::unused_dependencies` lint (denied in CI) stays quiet.
+#[cfg(feature = "specta-export")]
+use specta_typescript as _;
+
 mod accessibility;
 mod agent;
 mod ai;
